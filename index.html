@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SUPER DUPER — Batalha de Perguntas</title>
+<meta name="theme-color" content="#010c20">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icon192.png">
+<link rel="apple-touch-icon" href="assets/icon192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-theme="original">
+<div id="bg-stars" aria-hidden="true"></div>
+<button id="btn-theme" title="Trocar tema">🎨 TEMA</button>
+<button id="btn-sound" title="Som ligado/desligado">🔊</button>
+<div id="toast" role="status"></div>
+
+<!-- MENU -->
+<section class="screen active" id="scr-menu">
+  <img class="logo" src="assets/logo.png" alt="SUPER DUPER">
+  <p class="tagline">Ande até a bandeira da resposta certa. Empurre os rivais. Vença a batalha!</p>
+  <div class="menu-btns">
+    <button class="btn gold pulse" id="menu-join">ENTRAR NA SALA (JOGADOR)</button>
+    <button class="btn" id="menu-host">CRIAR SALA (HOST / TV)</button>
+    <button class="btn" id="menu-projects">MEUS PROJETOS (CRIAR/EDITAR)</button>
+  </div>
+  <div class="rooms-box">
+    <h3>🌐 Jogue online, de qualquer lugar</h3>
+    <div id="rooms-list"><p class="muted">Um aparelho cria a sala (host/TV) e compartilha o <strong>link, QR Code ou código</strong>. Os heróis entram pelo navegador do celular, cada um com a própria internet — sem instalar nada.</p></div>
+  </div>
+  <p class="muted small">Cada um com a própria internet • Celular vira controle • TV mostra a arena</p>
+</section>
+
+<!-- HOST: CRIAR -->
+<section class="screen" id="scr-host-create">
+  <h2 class="title">CRIAR SALA (HOST / TV)</h2>
+  <div class="card form">
+    <label>Conjunto de perguntas
+      <select id="host-project"></select>
+    </label>
+    <label>Modo de jogo
+      <select id="host-mode">
+        <option value="classic">Batalha Clássica (4 Bandeiras)</option>
+        <option value="chaos">Modo Caos (zonas giram + power-ups a mil)</option>
+      </select>
+    </label>
+    <div class="toggles">
+      <label class="check"><input type="checkbox" id="opt-collisions" checked> Colisões e empurrões</label>
+      <label class="check"><input type="checkbox" id="opt-ranking" checked> Ranking lateral</label>
+      <label class="check"><input type="checkbox" id="opt-dash" checked> Dash</label>
+      <label class="check"><input type="checkbox" id="opt-powerups" checked> Power-ups</label>
+      <label class="check"><input type="checkbox" id="opt-music" checked> Música tema</label>
+    </div>
+    <label>Mínimo de heróis para começar
+      <input type="number" id="opt-minplayers" min="1" max="40" value="1">
+    </label>
+    <button class="btn gold" id="host-create-btn">CRIAR SALA</button>
+    <button class="btn ghost" data-back>← Voltar</button>
+  </div>
+</section>
+
+<!-- HOST: JOGO / ESPERA -->
+<section class="screen wide" id="scr-host">
+  <div id="host-top">
+    <div id="host-room-info">
+      <div>SALA <strong id="host-code">ADCE-0000</strong></div>
+      <div class="muted small" id="host-url"></div>
+      <img id="host-qr" alt="QR Code para entrar na sala">
+      <div class="muted small">Aponte a câmera ou compartilhe o link/código</div>
+      <button class="btn ghost small-btn" id="host-copy-link">🔗 Copiar link da sala</button>
+    </div>
+    <div id="host-question-box">
+      <div id="host-qmeta"><span id="host-qnum">SALA DE ESPERA</span><span id="host-timer"></span></div>
+      <h2 id="host-question">Os heróis estão chegando… andem à vontade pela arena!</h2>
+      <img id="host-qimage" alt="Imagem da pergunta" hidden>
+      <div id="host-alts"></div>
+      <p id="host-explanation" hidden></p>
+    </div>
+    <div id="host-side">
+      <h3>🏆 RANKING</h3>
+      <ol id="host-ranking"></ol>
+      <div id="host-controls">
+        <button class="btn gold" id="host-start">▶ INICIAR BATALHA</button>
+        <button class="btn" id="host-next" hidden>Próxima ▶</button>
+        <button class="btn ghost" id="host-close">Fechar sala</button>
+      </div>
+      <p class="muted small" id="host-count"></p>
+    </div>
+  </div>
+  <div id="arena-wrap"><canvas id="arena" width="720" height="720"></canvas>
+    <div id="countdown" hidden></div>
+    <div id="podium" hidden>
+      <h1>FIM DA BATALHA!</h1><h2>HERÓIS GLORIOSOS</h2>
+      <div id="podium-list"></div>
+      <button class="btn gold" id="podium-again">Jogar de novo</button>
+      <button class="btn ghost" id="podium-menu">Menu</button>
+    </div>
+  </div>
+</section>
+
+<!-- JOGADOR: ENTRAR -->
+<section class="screen" id="scr-join">
+  <h2 class="title">ENTRAR NA BATALHA</h2>
+  <div class="card form">
+    <label>Código da sala
+      <input id="join-code" placeholder="ADCE-123456" autocomplete="off" style="text-transform:uppercase">
+    </label>
+    <label>Nome do herói (até 12 letras)
+      <input id="join-name" maxlength="12" placeholder="Ex.: Arthur" autocomplete="off">
+    </label>
+    <div id="avatar-editor"></div>
+    <button class="btn gold" id="join-btn">ENTRAR</button>
+    <button class="btn ghost" data-back>← Voltar</button>
+    <p class="error" id="join-error"></p>
+  </div>
+</section>
+
+<!-- JOGADOR: CONTROLE -->
+<section class="screen" id="scr-controller">
+  <div id="ctrl-top">
+    <span id="ctrl-name">Herói</span>
+    <span id="ctrl-status">Na sala de espera — ande pela arena!</span>
+    <span id="ctrl-score">0 pts</span>
+  </div>
+  <div id="ctrl-main">
+    <div id="joystick"><div id="stick"></div></div>
+    <div id="ctrl-right">
+      <button id="btn-skin">SKIN</button>
+      <button id="btn-dash">DASH</button>
+    </div>
+  </div>
+  <div id="skin-panel" hidden>
+    <h3>Personalizar herói</h3>
+    <div id="avatar-editor-2"></div>
+    <button class="btn gold" id="skin-close">Pronto!</button>
+  </div>
+  <button class="btn ghost small-btn" id="ctrl-leave">Sair da sala</button>
+</section>
+
+<!-- PROJETOS -->
+<section class="screen wide" id="scr-projects">
+  <h2 class="title">MEUS PROJETOS</h2>
+  <div class="toolbar">
+    <button class="btn gold" id="proj-new">+ Novo projeto</button>
+    <button class="btn" id="proj-import">Importar JSON</button>
+    <input type="file" id="proj-import-file" accept=".json,application/json" hidden>
+    <button class="btn ghost" data-back>← Voltar</button>
+  </div>
+  <div id="projects-list"></div>
+</section>
+
+<!-- EDITOR -->
+<section class="screen wide" id="scr-editor">
+  <h2 class="title">CONFIG. DE PERGUNTAS</h2>
+  <div class="editor-grid">
+    <div class="card">
+      <label>Nome do projeto <input id="ed-name"></label>
+      <label>Descrição <input id="ed-desc"></label>
+      <label>Categoria <input id="ed-category" placeholder="História, Bíblia, Escola…"></label>
+      <label>Cenário da arena
+        <select id="ed-scene">
+          <option value="gramado">Gramado clássico</option>
+          <option value="cena1">Castelo Medieval</option>
+          <option value="cena2">Floresta</option>
+          <option value="cena3">Mundo dos Doces</option>
+          <option value="cena4">Noite de Mistérios</option>
+          <option value="cena5">Estádio Neon</option>
+        </select>
+      </label>
+      <img id="ed-scene-preview" alt="Prévia do cenário">
+      <div class="toolbar">
+        <button class="btn" id="ed-export">Exportar JSON</button>
+        <button class="btn ghost" id="ed-back">← Projetos</button>
+      </div>
+      <h3>Perguntas</h3>
+      <div id="ed-qlist"></div>
+      <button class="btn gold" id="ed-add-q">+ ADICIONAR PERGUNTA</button>
+    </div>
+    <div class="card" id="ed-qform">
+      <h3>CONFIGURAR PERGUNTA</h3>
+      <div id="ed-qempty"><p>Nenhuma pergunta selecionada.</p><p>Clique em "+ Adicionar Pergunta" ou selecione uma ao lado.</p></div>
+      <div id="ed-qfields" hidden>
+        <label>Texto da pergunta <textarea id="q-text" rows="2"></textarea></label>
+        <label>Categoria <input id="q-category"></label>
+        <div class="alts-edit">
+          <label class="alt-a">A <input id="q-a"></label>
+          <label class="alt-b">B <input id="q-b"></label>
+          <label class="alt-c">C <input id="q-c"></label>
+          <label class="alt-d">D <input id="q-d"></label>
+        </div>
+        <label>Resposta correta
+          <select id="q-correct"><option>A</option><option>B</option><option>C</option><option>D</option></select>
+        </label>
+        <label>Tempo (segundos) <input type="number" id="q-time" min="5" max="300"></label>
+        <label>Explicação (mostrada depois) <textarea id="q-explanation" rows="2"></textarea></label>
+        <label>Imagem da pergunta (opcional)
+          <input type="file" id="q-image-file" accept="image/*">
+        </label>
+        <img id="q-image-preview" alt="" hidden>
+        <button class="btn ghost" id="q-image-clear">Remover imagem</button>
+        <div class="toolbar">
+          <button class="btn" id="q-up">↑ Subir</button>
+          <button class="btn" id="q-down">↓ Descer</button>
+          <button class="btn" id="q-dup">Duplicar</button>
+          <button class="btn danger" id="q-del">Excluir</button>
+        </div>
+      </div>
+      <details>
+        <summary>Editar JSON direto</summary>
+        <textarea id="ed-json" rows="10" spellcheck="false"></textarea>
+        <button class="btn" id="ed-json-apply">Aplicar JSON</button>
+      </details>
+    </div>
+  </div>
+</section>
+
+<script src="js/vendor/peerjs.min.js"></script>
+<script src="js/vendor/qrcode.js"></script>
+<script src="js/net.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
