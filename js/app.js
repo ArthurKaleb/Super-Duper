@@ -10,8 +10,19 @@ const WALL_RADIUS = PLAYER_RADIUS + 2; // 20 (original)
 const BODY_GAME = PLAYER_RADIUS * 2.8, BODY_LOBBY = PLAYER_RADIUS * 4.2; // 50.4 / 75.6 (original)
 const ZONES = { A:{x:95,y:95,width:185,height:135,color:'#ff0000',name:'Vermelho'}, B:{x:440,y:95,width:185,height:135,color:'#0d00ff',name:'Azul'}, C:{x:95,y:490,width:185,height:135,color:'#fff700',name:'Dourado'}, D:{x:440,y:490,width:185,height:135,color:'#00ca14',name:'Verde'} };
 const COLORS = { red:'#ff0000', blue:'#0d00ff', yellow:'#fff700', green:'#00ca14', purple:'#ae00ff', pink:'#ff4d73', cyan:'#00f0ff', orange:'#ffa64d' };
-const FACES = [['padrao','Padrão'],['feliz','Feliz'],['desconfiado','Desconfiado'],['raiva','Raiva'],['dormindo','Dormindo'],['robo','Robô'],['ciclope','Ciclope']];
-const HATS = [['nenhum','Nenhum'],['coroa','👑 Coroa'],['chapeu-mago','🧙 Mago'],['bone','🧢 Boné'],['chifre','😈 Chifres'],['flor','🌸 Flor'],['capacete','⛑️ Capacete']];
+/* Rostos e chapéus são as imagens que o Luciano colocou nas pastas
+   caras/ e chapeus/ do repositório — uma opção para cada imagem. */
+const FACES = [['padrao','Padrão','caras/Padrão.png'],['feliz','Feliz','caras/Feliz.png'],
+  ['desconfiado','Desconfiado','caras/Desconfiado.png'],['raiva','Raiva','caras/Raiva.png'],
+  ['dormindo','Dormindo','caras/Dormindo.png'],['robo','Robô','caras/Robo.png'],
+  ['ciclope','Ciclope','caras/Ciclope.png']];
+const HATS = [['nenhum','Nenhum',null],['coroa','Coroa','chapeus/coroa.png']];
+const FACE_SRC=Object.fromEntries(FACES.map(([id,,src])=>[id,src]));
+const HAT_SRC=Object.fromEntries(HATS.filter(([, ,src])=>src).map(([id,,src])=>[id,src]));
+function normalizeAvatar(a){ a=a||{};
+  if(!FACE_SRC[a.face]) a.face='padrao';
+  if(a.hat!=='nenhum'&&!HAT_SRC[a.hat]) a.hat='nenhum';
+  return a; }
 const SHAPES = [['square','Quadrado'],['circle','Círculo'],['triangle','Triângulo'],['prism','Prisma'],['capsule','Cápsula']];
 const THEMES = [['original','Original'],['medieval','Medieval'],['floresta','Floresta'],['doces','Mundo dos Doces'],['noite','Noite de Mistérios'],['neon','Full HD 3D']];
 const SCENES = { gramado:null, cena1:'assets/cenas/cena1.png', cena2:'assets/cenas/cena2.png', cena3:'assets/cenas/cena3.png', cena4:'assets/cenas/cena4.png', cena5:'assets/cenas/cena5.png' };
@@ -61,9 +72,10 @@ $$('[data-back]').forEach(b=>b.addEventListener('click',()=>show('scr-menu')));
 
 /* ---------- imagens (caras/chapeus/cenas) ---------- */
 const imgCache = {};
-function loadImg(src){ if(!src) return null; if(!imgCache[src]){ const i=new Image(); i.decoding='async'; i.src=src; imgCache[src]=i; } return imgCache[src]; }
-FACES.forEach(([f])=>loadImg(`assets/caras/${f}.png`));
-HATS.forEach(([h])=>{ if(h!=='nenhum') loadImg(`assets/chapeus/${h}.png`); });
+function loadImg(src){ if(!src) return null; if(!imgCache[src]){ const i=new Image(); i.decoding='async';
+    i.onload=()=>{ try{ avatarSprites.clear(); }catch(e){} }; i.src=src; imgCache[src]=i; } return imgCache[src]; }
+FACES.forEach(([, ,src])=>loadImg(src));
+HATS.forEach(([, ,src])=>loadImg(src));
 /* Cenas carregam sob demanda (só o host usa): celular não baixa 800 KB à toa. */
 
 /* ---------- som: sintetizado realista + música tema ---------- */
@@ -143,7 +155,7 @@ function saveProjects(){ clearTimeout(saveTimer);
 let projects = loadProjects(); saveProjects();
 
 /* ---------- avatar ---------- */
-let myAvatar = (()=>{ try{ return {...{shape:'square',color:'red',face:'padrao',hat:'nenhum'},...JSON.parse(localStorage.getItem('sd-avatar')||'{}')}; }catch(e){ return {shape:'square',color:'red',face:'padrao',hat:'nenhum'}; } })();
+let myAvatar = normalizeAvatar((()=>{ try{ return {...{shape:'square',color:'red',face:'padrao',hat:'nenhum'},...JSON.parse(localStorage.getItem('sd-avatar')||'{}')}; }catch(e){ return {shape:'square',color:'red',face:'padrao',hat:'nenhum'}; } })());
 function drawAvatar(ctx,x,y,size,avatar,squash=0,angle=0){
   const c=COLORS[avatar.color]||COLORS.red, s=size;
   ctx.save(); ctx.translate(x,y); ctx.rotate(angle); ctx.scale(1+squash,1-squash);
@@ -159,12 +171,11 @@ function drawAvatar(ctx,x,y,size,avatar,squash=0,angle=0){
   ctx.fill(); ctx.shadowBlur=0; ctx.stroke(); ctx.strokeStyle='#000'; ctx.lineWidth=4; ctx.stroke();
   const grad=ctx.createLinearGradient(0,-h,0,h); grad.addColorStop(0,'#ffffff55'); grad.addColorStop(.45,'#ffffff00'); grad.addColorStop(1,'#00000033');
   ctx.fillStyle=grad; ctx.fill();
-  const face=loadImg(`assets/caras/${avatar.face}.png`);
-  if(face&&face.complete&&face.naturalWidth) ctx.drawImage(face,-s*.45,-s*.45,s*.9,s*.9);
-  else { ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(-h*.34,-h*.12,h*.2,0,7); ctx.arc(h*.34,-h*.12,h*.2,0,7); ctx.fill();
-    ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(-h*.34,-h*.1,h*.1,0,7); ctx.arc(h*.34,-h*.1,h*.1,0,7); ctx.fill(); }
-  if(avatar.hat&&avatar.hat!=='nenhum'){ const hat=loadImg(`assets/chapeus/${avatar.hat}.png`);
-    if(hat&&hat.complete&&hat.naturalWidth) ctx.drawImage(hat,-s/2,-s/2-s*.75,s,s); }
+  const face=loadImg(FACE_SRC[avatar.face]||FACE_SRC.padrao);
+  if(face&&face.complete&&face.naturalWidth){ ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(face,-s*.45,-s*.45,s*.9,s*.9); ctx.imageSmoothingEnabled=true; }
+  if(avatar.hat&&HAT_SRC[avatar.hat]){ const hat=loadImg(HAT_SRC[avatar.hat]);
+    if(hat&&hat.complete&&hat.naturalWidth) ctx.drawImage(hat,-s/2,-s/2-s*.68,s,s); }
   ctx.restore();
 }
 /* Sprite de avatar pré-renderizado: sombra/gradiente/contornos uma vez só;
@@ -201,6 +212,11 @@ function buildAvatarEditor(container,onChange){
   const prev=document.createElement('div'); prev.className='avatar-preview';
   const cv=document.createElement('canvas'); cv.width=cv.height=440; prev.appendChild(cv); container.appendChild(prev);
   const paint=()=>{ const ctx=cv.getContext('2d'); ctx.clearRect(0,0,440,440); drawAvatar(ctx,220,275,220,myAvatar,Math.sin(Date.now()/300)*.05); };
+  /* Rosto/chapéu aparecem só como imagem (sem nome), grande e visível. */
+  const renderAccessory=(b,name,src)=>{ b.classList.add('accessory'); b.title=name;
+    b.setAttribute('aria-label',name);
+    if(src){ const img=document.createElement('img'); img.src=src; img.alt=''; img.draggable=false; b.appendChild(img); }
+    else { b.classList.add('accessory-none'); b.textContent='✕'; } };
   /* Cada categoria tem aba e container próprios: adicionar opções a uma
      categoria não muda o posicionamento das outras. */
   const categories=[
@@ -210,9 +226,11 @@ function buildAvatarEditor(container,onChange){
       get:()=>myAvatar.color, set:v=>myAvatar.color=v,
       render:(b,v)=>{ b.classList.add('swatch'); b.style.background=COLORS[v]; b.title=v; b.setAttribute('aria-label','Cor '+v); } },
     { id:'rostos', label:'ROSTOS', items:FACES,
-      get:()=>myAvatar.face, set:v=>myAvatar.face=v },
+      get:()=>myAvatar.face, set:v=>myAvatar.face=v,
+      render:(b,v,name,src)=>renderAccessory(b,name,src) },
     { id:'chapeus', label:'CHAPÉUS', items:HATS,
-      get:()=>myAvatar.hat, set:v=>myAvatar.hat=v },
+      get:()=>myAvatar.hat, set:v=>myAvatar.hat=v,
+      render:(b,v,name,src)=>renderAccessory(b,name,src) },
   ];
   const wrap=document.createElement('div'); wrap.className='avatar-tabs-wrap';
   const tabBar=document.createElement('div'); tabBar.className='avatar-tab-bar';
@@ -237,9 +255,9 @@ function buildAvatarEditor(container,onChange){
     panel.id='avatar-panel-'+cat.id; panel.dataset.category=cat.id;
     panel.setAttribute('role','tabpanel'); panel.setAttribute('aria-labelledby',tab.id);
     const grid=document.createElement('div'); grid.className='avatar-options-grid';
-    cat.items.forEach(([v,name])=>{ const b=document.createElement('button'); b.type='button';
+    cat.items.forEach(([v,name,src])=>{ const b=document.createElement('button'); b.type='button';
       b.className='opt'+(cat.get()===v?' sel':''); b.dataset.value=v;
-      if(cat.render) cat.render(b,v,name); else b.textContent=name;
+      if(cat.render) cat.render(b,v,name,src); else b.textContent=name;
       b.onclick=()=>{ cat.set(v); try{ localStorage.setItem('sd-avatar',JSON.stringify(myAvatar)); }catch(e){}
         Sound.click(); paint();
         grid.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel')); b.classList.add('sel');
@@ -302,7 +320,7 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     Host.sceneImg=loadImg(SCENES[project.backgroundScene]);
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code+'&v=20261218-uifix3';
+    const joinUrl=base+'?sala='+res.code+'&v=20261218-uifix4';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }
