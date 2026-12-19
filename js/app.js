@@ -199,8 +199,8 @@ function randomizeAvatar(){
 function buildAvatarEditor(container,onChange){
   container.innerHTML=''; container.classList.add('avatar-editor');
   const prev=document.createElement('div'); prev.className='avatar-preview';
-  const cv=document.createElement('canvas'); cv.width=cv.height=220; prev.appendChild(cv); container.appendChild(prev);
-  const paint=()=>{ const ctx=cv.getContext('2d'); ctx.clearRect(0,0,220,220); drawAvatar(ctx,110,122,75,myAvatar,Math.sin(Date.now()/300)*.05); };
+  const cv=document.createElement('canvas'); cv.width=cv.height=440; prev.appendChild(cv); container.appendChild(prev);
+  const paint=()=>{ const ctx=cv.getContext('2d'); ctx.clearRect(0,0,440,440); drawAvatar(ctx,220,275,220,myAvatar,Math.sin(Date.now()/300)*.05); };
   const row=(label,items,get,set,render)=>{ const d=document.createElement('div'); d.className='opt-row';
     d.innerHTML=`<b>${label}</b>`;
     items.forEach(([v,name])=>{ const b=document.createElement('button'); b.type='button'; b.className='opt'+(get()===v?' sel':'');
@@ -266,7 +266,7 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     Host.sceneImg=loadImg(SCENES[project.backgroundScene]);
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code+'&v=20261218-uifix1';
+    const joinUrl=base+'?sala='+res.code+'&v=20261218-uifix2';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }

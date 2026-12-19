@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/icon192.png">
 <link rel="apple-touch-icon" href="assets/icon192.png">
-<link rel="stylesheet" href="css/style.css?v=20261218-uifix1">
+<link rel="stylesheet" href="css/style.css?v=20261218-uifix2">
 </head>
 <body data-theme="original">
 <div id="bg-stars" aria-hidden="true"></div>
@@ -134,10 +134,10 @@
       <button id="btn-dash">DASH</button>
     </div>
   </div>
-  <div id="skin-panel" hidden>
-    <h3>Personalizar herói</h3>
+  <div id="skin-panel" hidden role="dialog" aria-modal="true" aria-labelledby="skin-title">
+    <button class="btn gold" id="skin-close" type="button">Pronto!</button>
+    <h3 id="skin-title">Personalizar herói</h3>
     <div id="avatar-editor-2"></div>
-    <button class="btn gold" id="skin-close">Pronto!</button>
   </div>
   <div id="ctrl-vai" hidden aria-hidden="true">VAI!</div>
   <button class="btn gold small-btn" id="ctrl-reconnect" hidden>🔄 RECONECTAR</button>
@@ -230,9 +230,9 @@
   </div>
 </section>
 
-<script defer src="js/vendor/peerjs.min.js?v=20261218-uifix1"></script>
-<script defer src="js/vendor/qrcode.js?v=20261218-uifix1"></script>
-<script defer src="js/net.js?v=20261218-uifix1"></script>
-<script defer src="js/app.js?v=20261218-uifix1"></script>
+<script defer src="js/vendor/peerjs.min.js?v=20261218-uifix2"></script>
+<script defer src="js/vendor/qrcode.js?v=20261218-uifix2"></script>
+<script defer src="js/net.js?v=20261218-uifix2"></script>
+<script defer src="js/app.js?v=20261218-uifix2"></script>
 </body>
 </html>
