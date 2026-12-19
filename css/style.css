@@ -334,3 +334,13 @@ body[data-theme="neon"] .btn{box-shadow:0 6px 0 #000,0 0 18px #00f0ff55,inset 4p
   .menu-btns .btn,.project-card,.alt{transform:none}
   body::after{opacity:.35}
 }
+
+/* ===== Desempenho em partida: sem repaint de tela cheia atrás do jogo ===== */
+body[data-screen="scr-host"] #bg-stars,
+body[data-screen="scr-controller"] #bg-stars{animation:none}
+body[data-screen="scr-host"]::after,
+body[data-screen="scr-controller"]::after{mix-blend-mode:normal;opacity:.55}
+#arena{contain:layout paint}
+#stick{will-change:transform}
+#ctrl-reconnect{margin:10px auto 0;max-width:340px}
+.btn[disabled]{opacity:.55;pointer-events:none}
