@@ -322,7 +322,7 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     Host.sceneImg=loadImg(SCENES[project.backgroundScene]);
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix8';
+    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix9';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }
@@ -937,15 +937,80 @@ function moveQ(d){ syncQForm(); const i=editingQ,j=i+d;
   if(i<0||j<0||j>=editing.questions.length)return;
   [editing.questions[i],editing.questions[j]]=[editing.questions[j],editing.questions[i]];
   editingQ=j; saveProjects(); renderQList(); renderQForm(); }
-$('#q-image-file').onchange=(e)=>{ const f=e.target.files[0]; const q=editing.questions[editingQ];
-  if(!f||!q)return;
-  const img=new Image(); img.onload=()=>{ // reduz para no máximo 800px: leve para a rede local
-    const scale=Math.min(1,640/Math.max(img.width,img.height));
+/* Imagem da pergunta: arquivo, arrastar do Google e soltar, colar
+   (Ctrl+V) ou colar o link — tudo cai no mesmo caminho. */
+function setQImageFromImage(img,revoke){
+  const q=editing&&editing.questions[editingQ]; if(!q)return;
+  try{ const scale=Math.min(1,640/Math.max(img.width,img.height));
     const cv=document.createElement('canvas'); cv.width=Math.round(img.width*scale); cv.height=Math.round(img.height*scale);
     cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-    q.image=cv.toDataURL('image/jpeg',.75); saveProjects(); renderQForm(); toast('Imagem da pergunta adicionada! 🖼️');
-    URL.revokeObjectURL(img.src); };
-  img.src=URL.createObjectURL(f); e.target.value=''; };
+    q.image=cv.toDataURL('image/jpeg',.75);
+  }catch(e){ q.image=img.src; } // imagem de outro site sem permissão de cópia: guarda o link
+  saveProjects(); renderQForm(); toast('Imagem da pergunta adicionada! 🖼️');
+  if(revoke)URL.revokeObjectURL(img.src);
+}
+function setQImageFromBlob(blob){
+  if(!blob||!(editing&&editing.questions[editingQ]))return;
+  const img=new Image();
+  img.onload=()=>setQImageFromImage(img,true);
+  img.onerror=()=>toast('Não consegui ler essa imagem 😕');
+  img.src=URL.createObjectURL(blob);
+}
+async function setQImageFromUrl(url){
+  url=String(url||'').trim(); if(!/^https?:\/\//i.test(url))return;
+  toast('Pegando a imagem… 🖼️');
+  try{ const r=await fetch(url); if(!r.ok)throw 0;
+    const blob=await r.blob(); if(!blob.type.startsWith('image/'))throw 0;
+    setQImageFromBlob(blob); return;
+  }catch(e){}
+  const img=new Image(); img.crossOrigin='anonymous';
+  img.onload=()=>setQImageFromImage(img,false);
+  img.onerror=()=>{ const q=editing&&editing.questions[editingQ];
+    if(q){ q.image=url; saveProjects(); renderQForm(); toast('Imagem da pergunta adicionada! 🖼️'); } };
+  img.src=url;
+}
+function imageUrlFromData(dt){
+  const html=dt.getData('text/html')||'';
+  const m=html.match(/<img[^>]+src=["']([^"']+)["']/i);
+  if(m)return m[1].replace(/&amp;/g,'&');
+  const uri=(dt.getData('text/uri-list')||'').split(/\r?\n/).find(l=>l&&!l.startsWith('#'));
+  if(uri&&/^https?:\/\//i.test(uri))return uri.trim();
+  const txt=(dt.getData('text/plain')||'').trim();
+  if(/^https?:\/\/\S+$/i.test(txt))return txt;
+  return '';
+}
+function handleImageData(dt){
+  const f=[...(dt.files||[])].find(f=>f.type.startsWith('image/'));
+  if(f){ setQImageFromBlob(f); return true; }
+  const item=[...(dt.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
+  if(item){ setQImageFromBlob(item.getAsFile()); return true; }
+  const url=imageUrlFromData(dt);
+  if(url){ setQImageFromUrl(url); return true; }
+  return false;
+}
+$('#q-image-file').onchange=(e)=>{ setQImageFromBlob(e.target.files[0]); e.target.value=''; };
+let qImageUrlTimer=0;
+$('#q-image-url').addEventListener('input',e=>{ clearTimeout(qImageUrlTimer);
+  const v=e.target.value.trim(); if(!/^https?:\/\/\S+$/i.test(v))return;
+  qImageUrlTimer=setTimeout(()=>{ setQImageFromUrl(v); e.target.value=''; },350); });
+const qImageDrop=$('#q-image-drop');
+['dragenter','dragover'].forEach(ev=>qImageDrop.addEventListener(ev,e=>{
+  e.preventDefault(); qImageDrop.classList.add('drag-over'); }));
+['dragleave','drop'].forEach(ev=>qImageDrop.addEventListener(ev,e=>{
+  e.preventDefault(); qImageDrop.classList.remove('drag-over'); }));
+qImageDrop.addEventListener('drop',e=>{
+  if(!handleImageData(e.dataTransfer))toast('Solte uma imagem aqui 🖼️'); });
+/* Soltar fora da área não pode navegar para a imagem e perder o editor. */
+document.addEventListener('dragover',e=>{ if(document.body.dataset.screen==='scr-editor')e.preventDefault(); });
+document.addEventListener('drop',e=>{ if(document.body.dataset.screen==='scr-editor')e.preventDefault(); });
+document.addEventListener('paste',e=>{
+  if(document.body.dataset.screen!=='scr-editor'||$('#ed-qfields').hidden)return;
+  const dt=e.clipboardData; if(!dt)return;
+  const hasFile=[...(dt.items||[])].some(i=>i.kind==='file'&&i.type.startsWith('image/'));
+  const inField=/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)&&document.activeElement.id!=='q-image-url';
+  if(hasFile){ e.preventDefault(); handleImageData(dt); }
+  else if(!inField&&handleImageData(dt))e.preventDefault();
+});
 $('#q-image-clear').onclick=()=>{ const q=editing.questions[editingQ]; if(q){ q.image=''; saveProjects(); renderQForm(); } };
 $('#ed-json-apply').onclick=()=>{ try{ const data=JSON.parse($('#ed-json').value);
     const np=normalizeProject(data); np.id=editing.id;

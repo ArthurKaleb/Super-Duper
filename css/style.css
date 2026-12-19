@@ -851,3 +851,9 @@ body[data-theme="neon"] .btn{box-shadow:0 6px 0 var(--black),inset 4px 4px 0 rgb
 /* botão adicionar pergunta nunca espremido pela coluna */
 #ed-add-q{flex:0 0 auto;min-height:fit-content}
 #ed-qlist .q-item{flex:0 0 auto}
+/* área de soltar imagem da pergunta */
+#q-image-drop{display:flex;flex-direction:column;gap:10px;padding:14px;
+  border:3px dashed var(--line);background:#00000033}
+#q-image-drop.drag-over{border-color:var(--gold);background:#ffcc0026;
+  box-shadow:0 0 18px #ffcc0088}
+.q-image-hint{font-family:var(--display);font-size:11px;line-height:1.7;color:var(--ink)}
