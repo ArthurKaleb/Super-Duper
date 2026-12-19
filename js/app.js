@@ -12,11 +12,11 @@ const ZONES = { A:{x:95,y:95,width:185,height:135,color:'#ff0000',name:'Vermelho
 const COLORS = { red:'#ff0000', blue:'#0d00ff', yellow:'#fff700', green:'#00ca14', purple:'#ae00ff', pink:'#ff4d73', cyan:'#00f0ff', orange:'#ffa64d' };
 /* Rostos e chapéus são as imagens que o Luciano colocou nas pastas
    caras/ e chapeus/ do repositório — uma opção para cada imagem. */
-const FACES = [['padrao','Padrão','caras/Padrão.png'],['feliz','Feliz','caras/Feliz.png'],
+const FACES_FALLBACK = [['padrao','Padrão','caras/Padrão.png'],['feliz','Feliz','caras/Feliz.png'],
   ['desconfiado','Desconfiado','caras/Desconfiado.png'],['raiva','Raiva','caras/Raiva.png'],
   ['dormindo','Dormindo','caras/Dormindo.png'],['robo','Robô','caras/Robo.png'],
   ['ciclope','Ciclope','caras/ciclope.png']];
-const HATS = [['nenhum','Nenhum',null],
+const HATS_FALLBACK = [['nenhum','Nenhum',null],
   ['coroa','Coroa','chapeus/Coroa.png'],['mago','Mago','chapeus/mago.png'],['mago-2','Mago 2','chapeus/mago 2.png'],
   ['cartola','Cartola','chapeus/Cartola.png'],['cartola-2','Cartola 2','chapeus/Cartola (2).png'],['antenas','Antenas','chapeus/Antenas.png'],
   ['elfo','Elfo','chapeus/elfo.png'],['cozinheiro','Cozinheiro','chapeus/Chapeu_de_cozinheiro.png'],['gorro-natal','Gorro de Natal','chapeus/Gorro_de_natal.png'],
@@ -27,12 +27,75 @@ const HATS = [['nenhum','Nenhum',null],
   ['bone-2','Boné 2','chapeus/Um_bone_2.png'],['bone-3','Boné 3','chapeus/Um_bone_3.png'],['bone-4','Boné 4','chapeus/Um_bone_4.png'],
   ['bone-5','Boné 5','chapeus/Um_bone_5.png'],['bone-6','Boné 6','chapeus/Um_bone_6.png'],['bone-7','Boné 7','chapeus/Um_bone_7.png'],
   ['bone-8','Boné 8','chapeus/Um_bone_8.png'],['bone-9','Boné 9','chapeus/Um_bone_9.png'],['bone-10','Boné 10','chapeus/Um_bone_10.png']];
-const FACE_SRC=Object.fromEntries(FACES.map(([id,,src])=>[id,src]));
-const HAT_SRC=Object.fromEntries(HATS.filter(([, ,src])=>src).map(([id,,src])=>[id,src]));
+/* DINÂMICO: ao abrir, o jogo lista as pastas caras/ e chapeus/ do
+   repositório (API pública do GitHub) e monta as opções sozinho — imagem
+   nova na pasta aparece na personalização sem mexer no código. A última
+   listagem boa fica em cache (localStorage) para abrir na hora; se a API
+   falhar (offline/limite de requisições), vale a lista embutida acima. */
+let FACES=FACES_FALLBACK, HATS=HATS_FALLBACK;
+let FACE_SRC={}, HAT_SRC={};
+const AVATAR_ALIASES={pirata:'chapeu-pirata','pirata-2':'chapeu-pirata-2',
+  fazendeiro:'chapeu-de-fazendeiro',cozinheiro:'chapeu-de-cozinheiro',
+  'gorro-natal':'gorro-de-natal','gorro-natal-2':'gorro-de-natal-2',
+  festa:'chapeu-de-festa','festa-2':'chapeu-de-festa-2','festa-3':'chapeu-de-festa-3'};
+function refreshAvatarMaps(){
+  FACE_SRC=Object.fromEntries(FACES.map(([id,,src])=>[id,src]));
+  HAT_SRC=Object.fromEntries(HATS.filter(([, ,src])=>src).map(([id,,src])=>[id,src])); }
+refreshAvatarMaps();
+function defaultFaceId(){ return FACE_SRC.padrao?'padrao':(FACES[0]&&FACES[0][0])||'padrao'; }
 function normalizeAvatar(a){ a=a||{};
-  if(!FACE_SRC[a.face]) a.face='padrao';
+  if(AVATAR_ALIASES[a.face]&&FACE_SRC[AVATAR_ALIASES[a.face]]) a.face=AVATAR_ALIASES[a.face];
+  if(AVATAR_ALIASES[a.hat]&&HAT_SRC[AVATAR_ALIASES[a.hat]]) a.hat=AVATAR_ALIASES[a.hat];
+  if(!FACE_SRC[a.face]) a.face=defaultFaceId();
   if(a.hat!=='nenhum'&&!HAT_SRC[a.hat]) a.hat='nenhum';
   return a; }
+function avatarIdFromFile(name){
+  return name.replace(/\.[^.]+$/,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase().replace(/^(um|uma)[_\s-]+/,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
+const AVATAR_WORDS={bone:'Boné',chapeu:'Chapéu',padrao:'Padrão',robo:'Robô',natal:'Natal'};
+function avatarNameFromFile(name){
+  const words=name.replace(/\.[^.]+$/,'').replace(/^(um|uma)[_\s-]+/i,'')
+    .replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim().split(' ');
+  return words.map(w=>AVATAR_WORDS[w.toLowerCase()]||
+    (w?w[0].toUpperCase()+w.slice(1):w)).join(' '); }
+function avatarListFromApi(files,folder,withNone){
+  const items=(Array.isArray(files)?files:[])
+    .filter(f=>f&&f.type==='file'&&/\.(png|jpe?g|webp|gif)$/i.test(f.name||''))
+    .map(f=>[avatarIdFromFile(f.name),avatarNameFromFile(f.name),
+      f.download_url||(folder+'/'+encodeURI(f.name))])
+    .filter(([id])=>id&&id!=='nenhum');
+  const seen=new Set(), uniq=items.filter(([id])=>!seen.has(id)&&seen.add(id));
+  uniq.sort((a,b)=>a[1].localeCompare(b[1],'pt-BR',{numeric:true}));
+  if(!withNone){ const i=uniq.findIndex(([id])=>id==='padrao');
+    if(i>0) uniq.unshift(uniq.splice(i,1)[0]); return uniq; }
+  return [['nenhum','Nenhum',null],...uniq]; }
+function applyAvatarLists(faces,hats){
+  if(faces&&faces.length) FACES=faces;
+  if(hats&&hats.length>1) HATS=hats;
+  refreshAvatarMaps();
+  FACES.forEach(([, ,src])=>loadImg(src));
+  HATS.forEach(([, ,src])=>loadImg(src));
+  try{ avatarSprites.clear(); }catch(e){}
+  try{ if(typeof myAvatar!=='undefined'){ normalizeAvatar(myAvatar);
+    localStorage.setItem('sd-avatar',JSON.stringify(myAvatar)); } }catch(e){}
+  const ed=$('#avatar-editor-2'), panel=$('#skin-panel');
+  if(ed&&panel&&!panel.hidden&&typeof buildAvatarEditor==='function')
+    buildAvatarEditor(ed,()=>{ try{socket.emit('player:avatar',myAvatar);}catch(e){} });
+}
+function loadAvatarListsDynamic(){
+  try{ const cached=JSON.parse(localStorage.getItem('sd-avatar-lists')||'null');
+    if(cached&&(cached.faces||cached.hats)) applyAvatarLists(cached.faces,cached.hats);
+  }catch(e){}
+  const base='https://api.github.com/repos/ArthurKaleb/Super-Duper/contents/';
+  Promise.all(['caras','chapeus'].map(folder=>
+    fetch(base+folder,{headers:{Accept:'application/vnd.github+json'}})
+      .then(r=>{ if(!r.ok) throw new Error('GitHub '+r.status); return r.json(); })
+      .then(files=>avatarListFromApi(files,folder,folder==='chapeus'))))
+  .then(([faces,hats])=>{ if(!faces.length||hats.length<2) return;
+    applyAvatarLists(faces,hats);
+    try{ localStorage.setItem('sd-avatar-lists',JSON.stringify({faces,hats})); }catch(e){}
+  }).catch(()=>{ /* offline/limite: fica o cache ou a lista embutida */ });
+}
 const SHAPES = [['square','Quadrado'],['circle','Círculo'],['triangle','Triângulo'],['prism','Prisma'],['capsule','Cápsula']];
 const THEMES = [['original','Original'],['medieval','Medieval'],['floresta','Floresta'],['doces','Mundo dos Doces'],['noite','Noite de Mistérios'],['neon','Full HD 3D']];
 /* Cenários são as imagens que o Luciano colocou na pasta cenas/ do
@@ -88,6 +151,7 @@ function loadImg(src){ if(!src) return null; if(!imgCache[src]){ const i=new Ima
     i.onload=()=>{ try{ avatarSprites.clear(); }catch(e){} }; i.src=src; imgCache[src]=i; } return imgCache[src]; }
 FACES.forEach(([, ,src])=>loadImg(src));
 HATS.forEach(([, ,src])=>loadImg(src));
+loadAvatarListsDynamic();
 /* Cenas carregam sob demanda (só o host usa): celular não baixa 800 KB à toa. */
 
 /* ---------- som: sintetizado realista + música tema ---------- */
