@@ -201,18 +201,54 @@ function buildAvatarEditor(container,onChange){
   const prev=document.createElement('div'); prev.className='avatar-preview';
   const cv=document.createElement('canvas'); cv.width=cv.height=440; prev.appendChild(cv); container.appendChild(prev);
   const paint=()=>{ const ctx=cv.getContext('2d'); ctx.clearRect(0,0,440,440); drawAvatar(ctx,220,275,220,myAvatar,Math.sin(Date.now()/300)*.05); };
-  const row=(label,items,get,set,render)=>{ const d=document.createElement('div'); d.className='opt-row';
-    d.innerHTML=`<b>${label}</b>`;
-    items.forEach(([v,name])=>{ const b=document.createElement('button'); b.type='button'; b.className='opt'+(get()===v?' sel':'');
-      if(render) render(b,v,name); else b.textContent=name;
-      b.onclick=()=>{ set(v); localStorage.setItem('sd-avatar',JSON.stringify(myAvatar)); Sound.click(); paint();
-        d.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); onChange&&onChange(); };
-      d.appendChild(b); });
-    container.appendChild(d); };
-  row('Forma',SHAPES,()=>myAvatar.shape,v=>myAvatar.shape=v);
-  row('Cor',Object.entries(COLORS).map(([k])=>[k,k]),()=>myAvatar.color,v=>myAvatar.color=v,(b,v)=>{b.classList.add('swatch');b.style.background=COLORS[v];b.title=v;});
-  row('Rosto',FACES,()=>myAvatar.face,v=>myAvatar.face=v);
-  row('Chapéu',HATS,()=>myAvatar.hat,v=>myAvatar.hat=v);
+  /* Cada categoria tem aba e container próprios: adicionar opções a uma
+     categoria não muda o posicionamento das outras. */
+  const categories=[
+    { id:'formas', label:'FORMAS', items:SHAPES,
+      get:()=>myAvatar.shape, set:v=>myAvatar.shape=v },
+    { id:'cores', label:'CORES', items:Object.entries(COLORS).map(([k])=>[k,k]),
+      get:()=>myAvatar.color, set:v=>myAvatar.color=v,
+      render:(b,v)=>{ b.classList.add('swatch'); b.style.background=COLORS[v]; b.title=v; b.setAttribute('aria-label','Cor '+v); } },
+    { id:'rostos', label:'ROSTOS', items:FACES,
+      get:()=>myAvatar.face, set:v=>myAvatar.face=v },
+    { id:'chapeus', label:'CHAPÉUS', items:HATS,
+      get:()=>myAvatar.hat, set:v=>myAvatar.hat=v },
+  ];
+  const wrap=document.createElement('div'); wrap.className='avatar-tabs-wrap';
+  const tabBar=document.createElement('div'); tabBar.className='avatar-tab-bar';
+  tabBar.setAttribute('role','tablist'); tabBar.setAttribute('aria-label','Categorias de personalização');
+  const panels=document.createElement('div'); panels.className='avatar-tab-panels';
+  const tabs=[], panelEls=[];
+  const selectTab=(idx,focus)=>{
+    tabs.forEach((t,i)=>{ const on=i===idx;
+      t.classList.toggle('sel',on); t.setAttribute('aria-selected',on?'true':'false'); t.tabIndex=on?0:-1; });
+    panelEls.forEach((p,i)=>{ p.hidden=i!==idx; });
+    if(focus) tabs[idx].focus();
+  };
+  categories.forEach((cat,idx)=>{
+    const tab=document.createElement('button'); tab.type='button'; tab.className='avatar-tab';
+    tab.id='avatar-tab-'+cat.id; tab.textContent=cat.label; tab.dataset.category=cat.id;
+    tab.setAttribute('role','tab'); tab.setAttribute('aria-controls','avatar-panel-'+cat.id);
+    tab.onclick=()=>{ Sound.click(); selectTab(idx); };
+    tab.onkeydown=(e)=>{ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      e.preventDefault(); selectTab((idx+(e.key==='ArrowRight'?1:-1)+categories.length)%categories.length,true); } };
+    tabBar.appendChild(tab); tabs.push(tab);
+    const panel=document.createElement('section'); panel.className='avatar-tab-panel';
+    panel.id='avatar-panel-'+cat.id; panel.dataset.category=cat.id;
+    panel.setAttribute('role','tabpanel'); panel.setAttribute('aria-labelledby',tab.id);
+    const grid=document.createElement('div'); grid.className='avatar-options-grid';
+    cat.items.forEach(([v,name])=>{ const b=document.createElement('button'); b.type='button';
+      b.className='opt'+(cat.get()===v?' sel':''); b.dataset.value=v;
+      if(cat.render) cat.render(b,v,name); else b.textContent=name;
+      b.onclick=()=>{ cat.set(v); try{ localStorage.setItem('sd-avatar',JSON.stringify(myAvatar)); }catch(e){}
+        Sound.click(); paint();
+        grid.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel')); b.classList.add('sel');
+        onChange&&onChange(); };
+      grid.appendChild(b); });
+    panel.appendChild(grid); panels.appendChild(panel); panelEls.push(panel);
+  });
+  wrap.appendChild(tabBar); wrap.appendChild(panels); container.appendChild(wrap);
+  selectTab(0);
   paint(); const iv=setInterval(()=>{ if(!document.body.contains(cv)){clearInterval(iv);return;} if(document.hidden||!cv.getClientRects().length) return; paint(); },160);
 }
 
@@ -266,7 +302,7 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     Host.sceneImg=loadImg(SCENES[project.backgroundScene]);
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code+'&v=20261218-uifix2';
+    const joinUrl=base+'?sala='+res.code+'&v=20261218-uifix3';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }
