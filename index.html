@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SUPER DUPER — Batalha de Perguntas</title>
 <meta name="theme-color" content="#010c20">
 <link rel="manifest" href="manifest.json">
@@ -12,13 +12,11 @@
 </head>
 <body data-theme="original">
 <div id="bg-stars" aria-hidden="true"></div>
-<button id="btn-theme" title="Trocar tema">🎨 TEMA</button>
-<button id="btn-sound" title="Som ligado/desligado">🔊</button>
-<div id="toast" role="status"></div>
-<div id="net-badge" hidden></div>
+<div id="toast-stack" aria-live="polite" aria-atomic="false"></div>
 
 <!-- MENU -->
 <section class="screen active" id="scr-menu">
+  <button class="btn-theme" id="btn-theme-menu" type="button" title="Trocar tema">🎨 TEMA</button>
   <img class="logo" src="assets/logo.png" alt="SUPER DUPER">
   <p class="tagline">Ande até a bandeira da resposta certa. Empurre os rivais. Vença a batalha!</p>
   <div class="menu-btns">
@@ -51,7 +49,6 @@
       <label class="check"><input type="checkbox" id="opt-ranking" checked> Ranking lateral</label>
       <label class="check"><input type="checkbox" id="opt-dash" checked> Dash</label>
       <label class="check"><input type="checkbox" id="opt-powerups" checked> Power-ups</label>
-      <label class="check"><input type="checkbox" id="opt-music" checked> Música tema</label>
     </div>
     <label>Mínimo de heróis para começar
       <input type="number" id="opt-minplayers" min="1" max="40" value="1">
@@ -63,6 +60,7 @@
 
 <!-- HOST: JOGO / ESPERA -->
 <section class="screen wide" id="scr-host">
+  <button class="btn-theme" id="btn-theme-host" type="button" title="Trocar tema">🎨 TEMA</button>
   <div id="host-top">
     <div id="host-room-info">
       <div>SALA <strong id="host-code">ADCE-0000</strong></div>
@@ -110,7 +108,7 @@
     <label>Nome do herói (até 12 letras)
       <input id="join-name" maxlength="12" placeholder="Ex.: Arthur" autocomplete="off">
     </label>
-    <div id="avatar-editor"></div>
+    <p class="muted small join-note">Você entra com cor e forma sorteadas. No lobby, dá para personalizar o herói.</p>
     <button class="btn gold" id="join-btn">ENTRAR</button>
     <button class="btn ghost" data-back>← Voltar</button>
     <p class="error" id="join-error"></p>
@@ -127,7 +125,7 @@
   <div id="ctrl-main">
     <div id="joystick"><div id="stick"></div></div>
     <div id="ctrl-right">
-      <button id="btn-skin">SKIN</button>
+      <button id="btn-skin" type="button" hidden>🎨 PERSONALIZAR HERÓI</button>
       <button id="btn-dash">DASH</button>
     </div>
   </div>
@@ -136,6 +134,7 @@
     <div id="avatar-editor-2"></div>
     <button class="btn gold" id="skin-close">Pronto!</button>
   </div>
+  <div id="ctrl-vai" hidden aria-hidden="true">VAI!</div>
   <button class="btn gold small-btn" id="ctrl-reconnect" hidden>🔄 RECONECTAR</button>
   <button class="btn ghost small-btn" id="ctrl-leave">Sair da sala</button>
 </section>
