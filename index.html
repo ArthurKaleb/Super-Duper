@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SUPER DUPER — Batalha de Perguntas</title>
 <meta name="theme-color" content="#010c20">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/icon192.png">
 <link rel="apple-touch-icon" href="assets/icon192.png">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261218-hostfix1">
 </head>
 <body data-theme="original">
 <div id="bg-stars" aria-hidden="true"></div>
@@ -63,7 +66,7 @@
   <button class="btn-theme" id="btn-theme-host" type="button" title="Trocar tema">🎨 TEMA</button>
   <div id="host-top">
     <div id="host-room-info">
-      <div>SALA <strong id="host-code">ADCE-0000</strong></div>
+      <div class="host-room-title"><span>SALA</span><strong id="host-code">ADCE-0000</strong></div>
       <div class="muted small" id="host-url"></div>
       <img id="host-qr" alt="QR Code para entrar na sala">
       <div class="muted small">Aponte a câmera ou compartilhe o link/código</div>
@@ -77,7 +80,7 @@
       <p id="host-explanation" hidden></p>
     </div>
     <div id="host-side">
-      <h3>🏆 RANKING</h3>
+      <h3 id="host-ranking-title">🏆 RANKING</h3>
       <ol id="host-ranking"></ol>
       <div id="host-controls">
         <button class="btn gold" id="host-start">▶ INICIAR BATALHA</button>
@@ -216,9 +219,9 @@
   </div>
 </section>
 
-<script defer src="js/vendor/peerjs.min.js"></script>
-<script defer src="js/vendor/qrcode.js"></script>
-<script defer src="js/net.js"></script>
-<script defer src="js/app.js"></script>
+<script defer src="js/vendor/peerjs.min.js?v=20261218-hostfix1"></script>
+<script defer src="js/vendor/qrcode.js?v=20261218-hostfix1"></script>
+<script defer src="js/net.js?v=20261218-hostfix1"></script>
+<script defer src="js/app.js?v=20261218-hostfix1"></script>
 </body>
 </html>

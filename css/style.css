@@ -636,3 +636,34 @@ body[data-theme="neon"] .card,body[data-theme="neon"] #host-question-box{
   box-shadow:10px 10px 0 var(--black),inset 0 0 0 3px var(--line)}
 body[data-theme="neon"] .btn{box-shadow:0 6px 0 var(--black),inset 4px 4px 0 rgba(255,255,255,.25)}
 #btn-skin{min-height:44px;padding:10px 16px}
+
+/* ----- correção host: código compacto e ações sempre visíveis ----- */
+#scr-host.active{grid-template-rows:minmax(0,1fr) auto;align-items:stretch}
+#host-room-info{container-type:inline-size;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:6px;min-height:0;overflow:hidden;padding:12px}
+.host-room-title{width:100%;text-align:center;line-height:1}
+.host-room-title span{display:block;font-family:var(--display);font-size:11px;letter-spacing:2px;margin-bottom:6px}
+#host-code{display:block;width:100%;font-size:clamp(20px,8cqw,30px);line-height:1.15;
+  letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:clip}
+#host-url{width:100%;font-size:16px;line-height:1.05;overflow-wrap:anywhere}
+#host-qr{width:clamp(104px,calc(100dvh - 500px),260px);max-width:100%;height:auto;
+  aspect-ratio:1;object-fit:contain;margin:2px auto;flex:none}
+#host-room-info .muted.small{font-size:17px;line-height:1.05}
+#host-copy-link{width:100%;min-height:44px;padding:9px 10px;font-size:11px;line-height:1.35;flex:none}
+#host-question-box{min-height:0;overflow-y:auto}
+#host-side{min-height:0;overflow:hidden;padding:12px}
+#host-side h3{margin:0 0 6px;font-size:24px;line-height:1}
+#host-ranking{max-height:clamp(24px,8dvh,96px);overflow-y:auto;margin:0 0 8px;flex:0 1 auto}
+#host-controls{gap:8px;margin-top:0;flex:none}
+#host-controls .btn{width:100%;min-height:46px;padding:10px 12px;line-height:1.35}
+#host-count{margin:6px 0 0;font-size:17px;line-height:1.05}
+#toast-stack{width:min(520px,calc(100vw - 24px))}
+.toast-item{font-size:20px;padding:8px 14px}
+@media (max-width:900px){
+  #host-room-info{gap:8px;padding:14px}
+  #host-code{font-size:clamp(18px,6vw,28px)}
+  #host-qr{width:110px;height:110px}
+  #host-copy-link{width:min(100%,360px)}
+  #host-side{overflow:visible}
+  #host-ranking{max-height:150px}
+}

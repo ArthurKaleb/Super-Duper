@@ -271,7 +271,9 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     $('#host-copy-link').onclick=async()=>{ try{ await navigator.clipboard.writeText(joinUrl);
         toast('🔗 Link da sala copiado! Manda para os heróis.'); }
       catch(e){ prompt('Copie o link da sala:',joinUrl); } };
-    $('#host-side').style.display=Host.opts.ranking?'':'none';
+    $('#host-side').style.display='';
+    $('#host-ranking-title').style.display=Host.opts.ranking?'':'none';
+    $('#host-ranking').style.display=Host.opts.ranking?'':'none';
     setHostQuestion('SALA DE ESPERA','Os heróis estão chegando… andem à vontade pela arena!',null);
     $('#host-start').hidden=false; $('#host-next').hidden=true; $('#podium').hidden=true;
     updateHostMeta(); updateRanking(); show('scr-host'); startHostLoop();
