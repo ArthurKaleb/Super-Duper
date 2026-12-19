@@ -225,8 +225,11 @@ body::after{content:"";position:fixed;inset:0;z-index:55;pointer-events:none;
              radial-gradient(120% 90% at 50% 50%,transparent 62%,rgba(0,0,0,.42));
   mix-blend-mode:multiply;opacity:.55}
 #bg-stars{opacity:.65;image-rendering:pixelated;
-  background-image:linear-gradient(#fff9,#fff9),linear-gradient(var(--retro-cyan),var(--retro-cyan)),linear-gradient(var(--retro-magenta),var(--retro-magenta)),linear-gradient(#fff7,#fff7);
-  background-repeat:repeat;background-size:4px 4px,3px 3px,3px 3px,2px 2px;
+  background-image:radial-gradient(circle,#ffffff99 0 2px,transparent 2.5px),
+    radial-gradient(circle,color-mix(in srgb,var(--retro-cyan) 60%,transparent) 0 1.5px,transparent 2px),
+    radial-gradient(circle,color-mix(in srgb,var(--retro-magenta) 55%,transparent) 0 1.5px,transparent 2px),
+    radial-gradient(circle,#ffffff77 0 1px,transparent 1.5px);
+  background-repeat:repeat;background-size:420px 220px;
   background-position:20px 30px,130px 90px,260px 50px,380px 140px}
 img,canvas{image-rendering:auto}
 .logo{image-rendering:pixelated;filter:drop-shadow(6px 6px 0 #000) drop-shadow(0 0 22px color-mix(in srgb,var(--accent) 45%,transparent))}
@@ -341,7 +344,7 @@ body[data-screen="scr-controller"]::after{mix-blend-mode:normal;opacity:.55}
    1) PALETA EXATA DO PROJETO ORIGINAL, por tema:
       original=main.css, medieval=tema1.css, floresta=tema2.css,
       doces=tema3.css, noite=tema4.css, neon("Full HD 3D")=tema5.css.
-      Valores abaixo são os --pixel-*/--gold/--*-flag e os gradientes de
+      Valores abaixo são os --pixel-..., --gold, --*-flag e os gradientes de
       botão/alternativas/dourado de cada arquivo original. O retrô-caos
       (quadrado, sombras duras, glitch, fita) continua, só com estas cores.
    2) Host de notebook sem zoom, INICIAR sempre visível.
@@ -493,8 +496,12 @@ input:focus,select:focus,textarea:focus{outline:3px dashed var(--accent);outline
 .alt-a{background:var(--altA2)}.alt-b{background:var(--altB2)}.alt-c{background:var(--altC2)}.alt-d{background:var(--altD2)}
 .alts-edit label{color:#ffffff}.alts-edit .alt-c,.alts-edit .alt-d{color:#000000}
 ::-webkit-scrollbar-thumb{background:var(--gold);border-color:var(--black)}
-#bg-stars{background-image:linear-gradient(var(--ink),var(--ink)),linear-gradient(var(--accent),var(--accent)),
-  linear-gradient(var(--red),var(--red)),linear-gradient(var(--ink),var(--ink))}
+#bg-stars{background-image:radial-gradient(circle,color-mix(in srgb,var(--ink) 55%,transparent) 0 2px,transparent 2.5px),
+  radial-gradient(circle,color-mix(in srgb,var(--accent) 60%,transparent) 0 1.5px,transparent 2px),
+  radial-gradient(circle,color-mix(in srgb,var(--red) 55%,transparent) 0 1.5px,transparent 2px),
+  radial-gradient(circle,color-mix(in srgb,var(--ink) 40%,transparent) 0 1px,transparent 1.5px);
+  background-repeat:repeat;background-size:420px 220px;
+  background-position:20px 30px,130px 90px,260px 50px,380px 140px}
 
 /* ----- botão TEMA: só menu inicial e canto do host (estilo original) ----- */
 .btn-theme{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);
