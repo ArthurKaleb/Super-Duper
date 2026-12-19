@@ -59,7 +59,11 @@
     if (/^\d{6}$/.test(c)) return 'ADCE-' + c;
     return null;
   }
-  function newCode() { return 'ADCE-' + String(Math.floor(100000 + Math.random() * 900000)); }
+  function newCode() {
+    var n = 100000 + Math.floor(Math.random() * 900000);
+    try { var b = new Uint32Array(1); window.crypto.getRandomValues(b); n = 100000 + (b[0] % 900000); } catch (e) {}
+    return 'ADCE-' + String(n);
+  }
   function peerIdFor(code) { return PEER_PREFIX + code.toLowerCase(); }
   function status(detail) {
     try { window.dispatchEvent(new CustomEvent('sd-net-status', { detail: detail })); } catch (e) {}
@@ -216,8 +220,10 @@
       var id = (body[0] << 8) | body[1];
       var resolve = this.pendingAck.get(id);
       if (resolve) { this.pendingAck.delete(id); resolve(true); }
+    } else if (kind === 0x90) { // SUBACK: 0x80 = assinatura recusada
+      if (body[2] === 0x80) { try { this.ws.close(); } catch (e) {} }
     }
-    // SUBACK (0x90) e PINGRESP (0xd0): nada a fazer
+    // PINGRESP (0xd0): nada a fazer
   };
   MqttClient.prototype.startPing = function () {
     var self = this;
@@ -308,7 +314,7 @@
         brokerIdx: -1, hostSeen: null, joining: false, joined: false,
         pingTimer: 0, watchdogTimer: 0, rtt: null, lastHostMsg: 0, lastReconnectAt: 0,
         reconnectTries: 0, inputSeq: 0, lastInputAt: 0, inputTimer: 0, pendingInput: null,
-        joinData: null, seenMids: new Set(), chunks: new Map(),
+        joinData: null, epoch: 0, seenMids: new Set(), chunks: new Map(),
         lastEventSeq: 0, eventBuffer: new Map(), eventTimer: 0
       };
     }
@@ -382,12 +388,14 @@
     /* ================= HOST ================= */
     function hostCreate(ack, attempt) {
       attempt = attempt || 0;
+      if (state.closing) { ack && ack({ ok: false, error: 'Fechando a sala anterior — tente de novo em um instante.' }); return; }
       if (state.role) { ack && ack({ ok: false, error: 'já está numa sala' }); return; }
+      state.role = 'host'; // síncrono: clique duplo não cria duas salas
       var code = newCode();
       status({ phase: 'host-creating', text: 'Criando a sala…' });
       topicBase(code).then(function (base) {
-        if (state.role) return;
-        state.role = 'host'; state.code = code; state.base = base;
+        if (state.role !== 'host' || state.code) return;
+        state.code = code; state.base = base;
         state.players = new Map(); state.byCid = new Map();
         var settled = false, peerReady = false, peerSettled = false, mqttReady = 0, mqttChecked = 0, collision = false;
         var startedAt = Date.now();
@@ -570,6 +578,7 @@
           var p0 = state.players.get(existingId);
           clearTimeout(p0.graceTimer); p0.graceTimer = 0;
           p0.via = via; p0.conn = conn || null; p0.mqtt = via === 'mqtt' ? channel : null;
+          if (msg.epoch != null) p0.epoch = Math.max(p0.epoch || 0, Number(msg.epoch) || 0);
           p0.lastSeen = Date.now();
           hostSendTo(p0, { t: 'join-ack', ok: true, id: existingId, code: state.code, resumed: true }, 1);
           fire('player:resumed', { id: existingId });
@@ -580,10 +589,10 @@
           hostSendTo(tmp, { t: 'join-ack', ok: false, error: 'Sala cheia (40 heróis).' }, 1);
           return;
         }
-        var playerId = 'p' + rand(3);
+        var playerId; do { playerId = 'p' + rand(3); } while (state.players.has(playerId));
         var name = String(msg.name || 'Herói').trim().slice(0, 12) || 'Herói';
         var p = { id: playerId, cid: cid, via: via, conn: conn || null, mqtt: via === 'mqtt' ? channel : null,
-                  lastSeen: Date.now(), graceTimer: 0 };
+                  epoch: Number(msg.epoch) || 0, lastSeen: Date.now(), graceTimer: 0 };
         state.players.set(playerId, p);
         state.byCid.set(cid, playerId);
         hostSendTo(p, { t: 'join-ack', ok: true, id: playerId, code: state.code }, 1);
@@ -604,7 +613,12 @@
         if (via !== 'peer') player.connFast = null;
         clearTimeout(player.graceTimer); player.graceTimer = 0;
       }
-      player.lastSeen = Date.now();
+      if (msg.t !== 'gone' && msg.t !== 'leave') {
+        // Atividade válida pela rota atual cancela a graça: will atrasado
+        // ou sweep antigo nunca remove herói que está jogando.
+        clearTimeout(player.graceTimer); player.graceTimer = 0;
+        player.lastSeen = Date.now();
+      }
       if (msg.t === 'route') { /* rota confirmada pelo jogador: já adotada acima */ }
       else if (msg.t === 'stats') { player.rtt = Math.max(0, Math.min(10000, Number(msg.rtt) || 0)); }
       else if (msg.t === 'input') {
@@ -617,14 +631,28 @@
       else if (msg.t === 'dash') fire('player:dash', { id: id });
       else if (msg.t === 'avatar') fire('player:avatar', { id: id, avatar: sanitizeAvatar(msg.avatar) });
       else if (msg.t === 'ping') hostSendTo(player, { t: 'pong', ts: msg.ts }, 0);
-      else if (msg.t === 'leave') hostRemovePlayer(id);
-      else if (msg.t === 'gone') hostGrace(id);
+      else if (msg.t === 'leave') {
+        if (msg.epoch == null || (Number(msg.epoch) || 0) >= (player.epoch || 0)) hostRemovePlayer(id);
+      }
+      else if (msg.t === 'gone') {
+        // Will de sessão/rota antiga não derruba a sessão nova.
+        var epochOk = msg.epoch == null || (Number(msg.epoch) || 0) >= (player.epoch || 0);
+        var channelOk = via !== 'mqtt' || player.via !== 'mqtt' || player.mqtt === channel;
+        if (epochOk && channelOk) hostGrace(id);
+      }
     }
     function hostGrace(id) {
       var p = state.players.get(id);
       if (!p || p.graceTimer) return;
       fire('player:input', { id: id, x: 0, y: 0 }); // para de andar enquanto reconecta
-      p.graceTimer = setTimeout(function () { hostRemovePlayer(id); }, GRACE_MS);
+      var expire = function () {
+        var cur = state.players.get(id);
+        if (!cur) return;
+        var silent = Date.now() - cur.lastSeen;
+        if (silent < GRACE_MS) { cur.graceTimer = setTimeout(expire, GRACE_MS - silent + 250); return; }
+        hostRemovePlayer(id);
+      };
+      p.graceTimer = setTimeout(expire, GRACE_MS);
     }
     function hostAcceptPeer(conn) {
       var cid = null;
@@ -655,6 +683,11 @@
       state.closing = true;
       var msg = { t: 'room:closed', mid: 'm' + rand(6) };
       hostBroadcast(msg, false);
+      // Também em todos os brokers: quem está reconectando/entrando ouve.
+      msg.hid = state.hostId; msg.to = '*';
+      state.mqtts.forEach(function (m) {
+        if (m && m.connected) mqttSend(m, state.base + '/down', msg, 1, false);
+      });
       setTimeout(function () { if (state === closingState) hostBroadcast(msg, false); }, 220);
       var mqtts = state.mqtts.slice(), base = state.base, hostId = state.hostId;
       setTimeout(function () {
@@ -669,7 +702,7 @@
 
     /* ================= JOGADOR ================= */
     function playerSend(msg, qos) {
-      msg.cid = state.cid;
+      msg.cid = state.cid; msg.epoch = state.epoch;
       if (state.via === 'peer' && state.conn) {
         // Input/ping vão pelo canal rápido não-confiável: pacote velho não
         // segura o novo. Eventos importantes ficam no canal confiável.
@@ -786,7 +819,7 @@
           conn = peer.connect(peerIdFor(code), { reliable: true, metadata: { kind: 'main' } });
           state.conn = conn;
           var ask = function () {
-            try { conn.send({ t: 'join', cid: state.cid, name: data.name, avatar: data.avatar }); } catch (e) {}
+            try { conn.send({ t: 'join', cid: state.cid, epoch: state.epoch, name: data.name, avatar: data.avatar }); } catch (e) {}
           };
           conn.on('open', function () {
             ask();
@@ -847,7 +880,7 @@
           BROKERS.forEach(function (broker, brokerIdx) {
             var mqtt = new MqttClient(broker, {
               will: { topic: base + '/up', qos: 1, retain: false,
-                      payload: JSON.stringify({ t: 'gone', cid: state.cid }) }
+                      payload: JSON.stringify({ t: 'gone', cid: state.cid, epoch: state.epoch }) }
             });
             var entry = { mqtt: mqtt, idx: brokerIdx, sawPresence: false, asked: 0 };
             clients.push(entry);
@@ -857,7 +890,7 @@
               // presença retida (que pode demorar): o host deduplica pelo
               // cid e a primeira resposta vence.
               mqttSend(mqtt, base + '/up',
-                { t: 'join', cid: state.cid, name: data.name, avatar: data.avatar, mid: 'm' + rand(6) }, 1, false);
+                { t: 'join', cid: state.cid, epoch: state.epoch, name: data.name, avatar: data.avatar, mid: 'm' + rand(6) }, 1, false);
               if (++entry.asked < 4) setTimeout(ask, 1800);
             };
             mqtt.on('connect', function () {
@@ -867,7 +900,7 @@
               if (state.joined && state.via === 'mqtt' && state.mqtt === mqtt && !state.closed) {
                 // Broker reconectou sozinho: reentra com o mesmo cid.
                 mqttSend(mqtt, base + '/up',
-                  { t: 'join', cid: state.cid, name: state.joinData.name, avatar: state.joinData.avatar, mid: 'm' + rand(6) }, 1, false);
+                  { t: 'join', cid: state.cid, epoch: state.epoch, name: state.joinData.name, avatar: state.joinData.avatar, mid: 'm' + rand(6) }, 1, false);
                 status({ phase: 'joined', via: 'mqtt', text: 'Reconectado pela rota alternativa' });
                 startPing();
               } else if (!done) {
@@ -913,6 +946,7 @@
        RELAY_START_DELAY (ou na hora, se a direta falhar). Primeira que
        conectar vence; as outras são canceladas. */
     function raceJoin(code, data) {
+      state.epoch = (state.epoch || 0) + 1; // sessão nova invalida wills antigos
       var forceRelay = /[?&]sdrelay=1/.test(location.search) || window.SD_FORCE_RELAY;
       return new Promise(function (resolve) {
         var settled = false, peerToken = {}, mqttToken = {}, relayStarted = false;
@@ -954,9 +988,18 @@
       var code = normalizeCode(data && data.code);
       if (!code) { ack && ack({ ok: false, error: 'Código inválido. Confira o código da sala (ex.: ADCE-123456).' }); return; }
       if (state.joining) { ack && ack({ ok: false, error: 'Já estou tentando entrar… aguarde um instante.' }); return; }
+      if (state.closing) { ack && ack({ ok: false, error: 'Fechando a sala anterior — tente de novo em um instante.' }); return; }
       if (state.role) teardown();
       state.role = 'player'; state.code = code; state.joining = true; state.joinData = data;
-      state.cid = 'c' + rand(5); state.hostSeen = null; state.lastSnapSeq = 0; state.lastEventSeq = 0;
+      // Reload/aba descartada: mesmo cid na mesma sala = mesmo herói/pontos.
+      var savedCid = null;
+      try {
+        var saved = JSON.parse(sessionStorage.getItem('sd-player') || 'null');
+        if (saved && saved.code === code && saved.cid) savedCid = saved.cid;
+      } catch (e) {}
+      state.cid = savedCid || ('c' + rand(5));
+      try { sessionStorage.setItem('sd-player', JSON.stringify({ code: code, cid: state.cid })); } catch (e) {}
+      state.hostSeen = null; state.lastSnapSeq = 0; state.lastEventSeq = 0;
       state.eventBuffer.clear(); state.seenMids.clear(); state.chunks.clear();
       raceJoin(code, data).then(function (r) {
         if (r.ok) { joinSucceeded(r.res, r.via, ack); return; }
