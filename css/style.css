@@ -839,3 +839,12 @@ body[data-theme="neon"] .btn{box-shadow:0 6px 0 var(--black),inset 4px 4px 0 rgb
     grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:11px}
   .avatar-tab-panel .opt.accessory{min-height:84px;padding:6px}
 }
+
+/* ----- editor: respiro entre os campos da pergunta ----- */
+#scr-editor .editor-grid .card{gap:18px}
+#ed-qfields{display:flex;flex-direction:column;gap:18px}
+#ed-qfields[hidden]{display:none}
+#scr-editor label{gap:9px;line-height:1.6}
+#scr-editor .alts-edit{gap:16px}
+#scr-editor .alts-edit label{padding:12px;gap:8px}
+#ed-add-q{padding:16px 18px;line-height:1.7;white-space:normal}
