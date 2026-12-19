@@ -98,7 +98,7 @@
     this.subs = new Map();       // topic -> qos (para reassinar ao reconectar)
     this.pendingAck = new Map(); // packetId -> resolve
     this.handlers = {}; this.reconnectMs = 1000; this.lastSend = 0;
-    this.clientId = 'sd' + rand(12);
+    this.clientId = 'sd' + rand(10); // 22 caracteres: alguns brokers recusam ID maior que 23
   }
   MqttClient.prototype.on = function (evt, fn) { (this.handlers[evt] = this.handlers[evt] || []).push(fn); };
   MqttClient.prototype.fire = function (evt, a, b) {

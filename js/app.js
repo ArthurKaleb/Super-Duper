@@ -29,6 +29,9 @@ addEventListener('sd-net-status',(e)=>{
   }
 });
 let role = null; // 'host' | 'player'
+let wakeLock = null;
+let countdownTimer = 0, countdownHideAt = 0;
+let playerPhase = 'espera', ctrlVaiTimer = 0, ctrlVaiHideAt = 0;
 function toast(msg){
   const stack=$('#toast-stack'); if(!stack) return;
   while(stack.children.length>=3) stack.firstChild.remove();
@@ -43,7 +46,6 @@ function show(id){ $$('.screen').forEach(s=>s.classList.toggle('active', s.id===
   if(id!=='scr-host') hideCountdown();
 }
 /* Mantém a tela acesa durante host/controle (evita bloqueio no meio do jogo). */
-let wakeLock=null;
 async function updateWakeLock(){
   const want=['scr-host','scr-controller'].includes(document.body.dataset.screen);
   try{
@@ -236,7 +238,6 @@ const Host={ code:'', players:new Map(), phase:'espera', project:null, mode:'cla
    setTimeout. Há prazo absoluto (performance.now) conferido a cada passo do
    host — inclusive no intervalo de aba oculta — e limpeza em toda troca de
    fase/tela. (O bug original: #countdown{display:flex} anulava o [hidden].) */
-let countdownTimer=0, countdownHideAt=0;
 function hideCountdown(){
   clearTimeout(countdownTimer); countdownTimer=0; countdownHideAt=0;
   const cd=$('#countdown'); if(cd){ cd.hidden=true; cd.textContent=''; }
@@ -264,7 +265,7 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     Host.sceneImg=loadImg(SCENES[project.backgroundScene]);
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code;
+    const joinUrl=base+'?sala='+res.code+'&v=20261218-joinfix1';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }
@@ -696,7 +697,6 @@ $('#join-btn').onclick=()=>{
 };
 /* Fase do jogador: personalizar só na sala de espera; fora dela o botão some
    e o painel fecha. VAI! do celular tem prazo absoluto + timeout, igual ao host. */
-let playerPhase='espera', ctrlVaiTimer=0, ctrlVaiHideAt=0;
 function setPlayerPhase(ph){
   playerPhase=ph;
   const btn=$('#btn-skin'); if(btn) btn.hidden=ph!=='espera';
