@@ -861,3 +861,13 @@ body[data-theme="neon"] .btn{box-shadow:0 6px 0 var(--black),inset 4px 4px 0 rgb
 #scr-editor .editor-grid .card>*{flex:0 0 auto}
 #ed-qlist{flex:0 0 auto;min-height:52px}
 #ed-scene-preview{height:150px;object-fit:cover}
+/* ----- passar manualmente: opção do projeto + espera do professor ----- */
+#ed-manual-wrap{align-items:flex-start}
+#ed-manual-wrap .check-text{display:flex;flex-direction:column;gap:4px;min-width:0}
+#ed-manual-wrap .check-text strong{font-family:var(--display);font-size:12px;line-height:1.6}
+#ed-manual-wrap .check-text small{font-family:var(--font);font-size:19px;line-height:1.15;color:var(--muted)}
+#ed-manual{margin-top:2px}
+#host-next.manual-waiting{font-size:14px;line-height:1.5;padding:16px 12px;
+  animation:manualWaitPulse 1.4s steps(6) infinite}
+@keyframes manualWaitPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@media (prefers-reduced-motion:reduce){#host-next.manual-waiting{animation:none}}

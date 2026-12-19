@@ -332,6 +332,9 @@ function normalizeProject(p){ p=p&&typeof p==='object'?p:{}; return {
   /* Id seguro é preservado mesmo se a lista dinâmica ainda não chegou —
      senão um cenário novo seria apagado do projeto ao abrir o jogo. */
   backgroundScene:/^[a-z0-9][a-z0-9-]*$/.test(String(p.backgroundScene||''))?String(p.backgroundScene):'cena1',
+  /* Passar manualmente: professor avança a pergunta quando quiser.
+     Projeto antigo sem o campo = desligado (avança sozinho, como antes). */
+  manualAdvance:p.manualAdvance===true||p.manualAdvance==='true'||p.passarManualmente===true,
   questions:Array.isArray(p.questions)?p.questions.map(normalizeQuestion):[] }; }
 function loadProjects(){ try{ const raw=JSON.parse(localStorage.getItem(STORE_KEY)||'null');
     if(Array.isArray(raw)&&raw.length) return raw.map(normalizeProject); }catch(e){}
@@ -512,7 +515,7 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     Host.sceneImg=loadImg(sceneSrc(project.backgroundScene));
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix14';
+    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix15';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }
@@ -556,7 +559,7 @@ function sendCurrentState(id){
       text:q.text,a:q.a,b:q.b,c:q.c,d:q.d,secs:Math.ceil(Math.max(0,(Host.endsAt-performance.now())/1000)),mode:Host.mode}});
   } else if(Host.phase==='resultado'&&Host.question){
     socket.emit('host:to',{id,evt:{type:'result',correct:Host.question.correct,
-      explanation:Host.question.explanation,results:Host.results||{}}});
+      explanation:Host.question.explanation,results:Host.results||{},manual:manualAdvanceOn()}});
   } else if(Host.phase==='podio'){
     const list=[...Host.players.values()].sort((a,b)=>b.score-a.score);
     socket.emit('host:to',{id,evt:{type:'podium',ranking:list.map(p=>({id:p.id,name:p.name,score:p.score}))}});
@@ -586,11 +589,24 @@ function updateRanking(){ const list=[...Host.players.values()].sort((a,b)=>b.sc
 
 $('#host-start').onclick=()=>startMatch();
 $('#podium-again').onclick=()=>{ $('#podium').hidden=true; startMatch(); };
-$('#host-next').onclick=()=>nextQuestion();
+function manualAdvanceOn(){ return !!(Host.project&&Host.project.manualAdvance); }
+function hostWaitingManual(){ return role==='host'&&Host.phase==='resultado'&&manualAdvanceOn(); }
+function clearManualWait(){ const b=$('#host-next'); b.classList.remove('manual-waiting','gold'); }
+$('#host-next').onclick=()=>{ if(Host.phase!=='resultado')return; clearManualWait(); nextQuestion(); };
+/* Passar manualmente: Espaço/Enter no host avança (controle/apresentador),
+   sem disparar digitando em campo de texto nem repetindo com a tecla segurada. */
+document.addEventListener('keydown',e=>{
+  if(!hostWaitingManual()||e.repeat)return;
+  if(e.key!==' '&&e.key!=='Enter')return;
+  const t=e.target;
+  if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||'')))return;
+  if(!$('#scr-host').classList.contains('active'))return;
+  e.preventDefault(); clearManualWait(); nextQuestion();
+});
 function startMatch(){
   if(Host.players.size<(Host.opts.minPlayers||1)) return toast(`Precisa de pelo menos ${Host.opts.minPlayers} herói(s) para começar!`);
   Host.players.forEach(p=>{ p.score=0; p.streak=0; });
-  Host.qIndex=-1; hideCountdown(); $('#podium').hidden=true; $('#host-start').hidden=true;
+  Host.qIndex=-1; Host.resultEndsAt=0; clearManualWait(); hideCountdown(); $('#podium').hidden=true; $('#host-start').hidden=true;
   socket.emit('host:event',{type:'theme',theme:THEMES[themeIdx][0]});
   nextQuestion();
 }
@@ -599,7 +615,7 @@ function nextQuestion(){
   const qs=Host.project.questions;
   if(Host.qIndex>=qs.length) return finishMatch();
   Host.question=qs[Host.qIndex]; Host.phase='contagem'; Host.zoneOrder=['A','B','C','D']; Host.powerups=[]; Host.results=null;
-  $('#host-next').hidden=true;
+  Host.resultEndsAt=0; clearManualWait(); $('#host-next').hidden=true;
   setHostQuestion(`PERGUNTA ${Host.qIndex+1}/${qs.length} • ${Host.question.category}`,'Preparem-se…',null);
   socket.emit('host:event',{type:'phase',phase:'contagem',qnum:Host.qIndex+1,total:qs.length});
   updateHostMeta();
@@ -633,11 +649,22 @@ function endQuestion(){
   const anyOk=Object.values(Host.results).some(r=>r.ok);
   if(anyOk) Sound.correct(); else Sound.wrong();
   Host.shake=Math.max(Host.shake,7);
-  socket.emit('host:event',{type:'result',correct:q.correct,explanation:q.explanation,results:Host.results});
+  const manual=manualAdvanceOn(), last=Host.qIndex+1>=Host.project.questions.length;
+  socket.emit('host:event',{type:'result',correct:q.correct,explanation:q.explanation,results:Host.results,manual});
   updateRanking(); updateHostMeta();
-  $('#host-next').hidden=false;
-  $('#host-next').textContent=Host.qIndex+1>=Host.project.questions.length?'Ver pódio 🏆':'Próxima ▶';
-  Host.resultEndsAt=performance.now()+6500;
+  const nextBtn=$('#host-next'); nextBtn.hidden=false;
+  if(manual){
+    /* Passar manualmente: resposta revelada e bonecos na arena, esperando o
+       professor explicar. Sem prazo escondido: só avança no clique/tecla. */
+    Host.resultEndsAt=0;
+    nextBtn.textContent=last?'VER RESULTADO ▶':'PRÓXIMA PERGUNTA ▶';
+    nextBtn.classList.add('gold','manual-waiting');
+    $('#host-timer').textContent='⏸ Aguardando o professor…';
+  } else {
+    clearManualWait();
+    nextBtn.textContent=last?'Ver pódio 🏆':'Próxima ▶';
+    Host.resultEndsAt=performance.now()+6500;
+  }
 }
 function finishMatch(){
   hideCountdown();
@@ -645,7 +672,7 @@ function finishMatch(){
   const list=[...Host.players.values()].sort((a,b)=>b.score-a.score);
   const medals=['🥇','🥈','🥉'];
   $('#podium-list').innerHTML=list.map((p,i)=>`<div>${medals[i]||(i+1)+'º'} ${esc(p.name)} — ${p.score} pts</div>`).join('')||'Sem heróis.';
-  $('#podium').hidden=false; $('#host-next').hidden=true; $('#host-start').hidden=false;
+  $('#podium').hidden=false; clearManualWait(); $('#host-next').hidden=true; $('#host-start').hidden=false;
   setHostQuestion('FIM DA BATALHA!','Heróis gloriosos!',null); $('#host-timer').textContent='';
   Sound.fanfare();
   for(let i=0;i<5;i++) setTimeout(()=>burst(120+Math.random()*480,120+Math.random()*300,['#ffcc00','#ff0000','#0d00ff','#00ff0d','#ae00ff'][i],46,7),i*260);
@@ -716,7 +743,7 @@ function sendSnap(){
   // Celular só precisa de fase/tempo e do próprio placar/cooldown:
   // nada de posições de todos nem power-ups ocupando a rede.
   const remain=Host.phase==='pergunta'?Math.max(0,(Host.endsAt-performance.now())/1000):0;
-  socket.emit('host:snap',{ ph:Host.phase, tm:Math.round(remain*10)/10,
+  socket.emit('host:snap',{ ph:Host.phase, tm:Math.round(remain*10)/10, mw:hostWaitingManual()?1:0,
     p:Host.playerList.map(p=>[p.id,p.score,p.streak,p.dashCd>0?1:0]) });
 }
 function stepHost(dt){
@@ -731,7 +758,7 @@ function stepHost(dt){
   } else if(countdownHideAt&&now>=countdownHideAt){
     hideCountdown(); // prazo do VAI! vencido (cobre aba oculta/timer estrangulado)
   }
-  if(Host.phase==='resultado'&&Host.resultEndsAt&&now>=Host.resultEndsAt){
+  if(Host.phase==='resultado'&&!manualAdvanceOn()&&Host.resultEndsAt&&now>=Host.resultEndsAt){
     Host.resultEndsAt=0; nextQuestion();
   }
   if(Host.phase==='pergunta'){
@@ -1001,8 +1028,9 @@ socket.on('evt',(evt)=>{ if(role!=='player'||!evt) return;
   else if(evt.type==='chaos'){ setCtrlStatus('🌀 AS BANDEIRAS GIRARAM!'); vibrate([40,40,80]); }
   else if(evt.type==='powerup'&&evt.id===Player.id){ Sound.power(); vibrate(90); }
   else if(evt.type==='result'){ setPlayerPhase('resultado'); hideCtrlVai(); const r=evt.results&&evt.results[Player.id];
-    if(r&&r.ok){ setCtrlStatus(`✅ ACERTOU! +${r.gain} pts`,'#00ff0d'); Sound.correct(); vibrate([60,40,120]); }
-    else { setCtrlStatus(`❌ Era a bandeira ${evt.correct}. ${evt.explanation||''}`,'#ff4d73'); Sound.wrong(); vibrate(180); } }
+    const wait=evt.manual?' ⏳ Aguardando o professor…':'';
+    if(r&&r.ok){ setCtrlStatus(`✅ ACERTOU! +${r.gain} pts${wait}`,'#00ff0d'); Sound.correct(); vibrate([60,40,120]); }
+    else { setCtrlStatus(`❌ Era a bandeira ${evt.correct}. ${evt.explanation||''}${wait}`,'#ff4d73'); Sound.wrong(); vibrate(180); } }
   else if(evt.type==='podium'){ setPlayerPhase('podio'); hideCtrlVai(); const i=evt.ranking.findIndex(p=>p.id===Player.id);
     setCtrlStatus(i===0?'🏆 VOCÊ VENCEU A BATALHA!':`Fim! Você ficou em ${i+1}º lugar.`,'#ffcc00');
     Sound.fanfare(); vibrate([100,60,100,60,220]); }
@@ -1087,16 +1115,19 @@ $('#proj-import-file').onchange=(e)=>{ const f=e.target.files[0]; if(!f)return;
 let editing=null, editingQ=-1;
 function openEditor(id){ editing=projects.find(p=>p.id===id); if(!editing)return; editingQ=editing.questions.length?0:-1;
   $('#ed-name').value=editing.name; $('#ed-desc').value=editing.description;
-  $('#ed-category').value=editing.category; rebuildSceneOptions(editing.backgroundScene);
+  $('#ed-category').value=editing.category; $('#ed-manual').checked=!!editing.manualAdvance;
+  rebuildSceneOptions(editing.backgroundScene);
   updateScenePreview(); renderQList(); renderQForm(); show('scr-editor'); }
 function updateScenePreview(){ const src=sceneSrc($('#ed-scene').value);
   const img=$('#ed-scene-preview'); if(src){ img.src=src; img.hidden=false; } else img.hidden=true; }
 function syncEditorMeta(){ if(!editing)return;
   editing.name=$('#ed-name').value||'Novo projeto'; editing.description=$('#ed-desc').value;
   editing.category=$('#ed-category').value||'Geral'; editing.backgroundScene=$('#ed-scene').value;
+  editing.manualAdvance=$('#ed-manual').checked;
   saveProjects(); }
 ['ed-name','ed-desc','ed-category'].forEach(id=>$('#'+id).addEventListener('input',syncEditorMeta));
 $('#ed-scene').addEventListener('change',()=>{ syncEditorMeta(); updateScenePreview(); });
+$('#ed-manual').addEventListener('change',()=>{ syncEditorMeta(); renderQList(); Sound.click(); });
 $('#ed-back').onclick=()=>{ syncEditorMeta(); syncQForm(); renderProjects(); show('scr-projects'); };
 $('#ed-export').onclick=()=>{ syncEditorMeta(); syncQForm(); exportProject(editing); };
 function renderQList(){ const el=$('#ed-qlist');
