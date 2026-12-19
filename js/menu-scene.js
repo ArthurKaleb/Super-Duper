@@ -20,6 +20,12 @@
   resize();
   addEventListener('resize', () => { resize(); draw(lastT); });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const video = document.getElementById('menu-bg-video');
+
+  /* Loop perfeito de 12s: toda frequência é quantizada para fechar o ciclo
+     (a mesma animação é renderizada em vídeo assets/menu-bg.webm/.mp4). */
+  const LOOP = 12, TAU = Math.PI * 2;
+  const qf = v => Math.max(1, Math.round(v * LOOP / TAU)) * TAU / LOOP;
 
   /* gerador pseudo-aleatório com semente: cena igual a cada abertura */
   let seed = 20261219;
@@ -27,14 +33,14 @@
 
   const stars = Array.from({ length: 110 }, () => ({
     x: Math.floor(rnd() * W), y: Math.floor(rnd() * 165),
-    s: rnd() < .18 ? 2 : 1, p: rnd() * 6.28, v: .6 + rnd() * 1.6,
+    s: rnd() < .18 ? 2 : 1, p: rnd() * 6.28, v: qf(.6 + rnd() * 1.6),
     c: ['#ffffff', '#ffe9a3', '#a8e6ff', '#ffd0e8'][Math.floor(rnd() * 4)],
   }));
   const clouds = Array.from({ length: 6 }, (_, i) => ({
-    x: rnd() * W, y: 14 + rnd() * 74, w: 34 + rnd() * 46, v: 1.2 + rnd() * 2.2, i,
+    x: 30 + rnd() * (W - 110), y: 14 + rnd() * 74, w: 34 + rnd() * 46, i,
   }));
   const flies = Array.from({ length: 26 }, () => ({
-    x: rnd() * W, y: 185 + rnd() * 78, p: rnd() * 6.28, v: .5 + rnd(),
+    x: rnd() * W, y: 185 + rnd() * 78, p: rnd() * 6.28, v: qf(.5 + rnd()),
   }));
   const grass = Array.from({ length: 240 }, () => ({
     x: Math.floor(rnd() * W), y: 232 + Math.floor(rnd() * 36), h: 2 + Math.floor(rnd() * 3),
@@ -45,12 +51,14 @@
     c: ['#ff5a6a', '#ffc93c', '#b44dff', '#ff8ac2', '#ffffff'][Math.floor(rnd() * 5)],
   }));
   /* heroizinhos: forma + cor das bandeiras do jogo, andando no gramado */
+  /* heroizinhos patrulham um trecho do gramado (vão e voltam): sempre
+     visíveis e o ciclo fecha no loop */
   const heroes = [
-    { shape: 'square', c: '#ff3b4e', dark: '#a81224', x: 30, v: 7, hat: 'crown' },
-    { shape: 'circle', c: '#2e8bff', dark: '#0b4fa8', x: 120, v: -5, hat: null },
-    { shape: 'tri', c: '#ffc93c', dark: '#c47f00', x: 215, v: 6, hat: 'party' },
-    { shape: 'square', c: '#2ee66b', dark: '#0d8a3c', x: 320, v: -7, hat: null },
-    { shape: 'circle', c: '#b44dff', dark: '#6d1bb8', x: 420, v: 5, hat: 'crown' },
+    { shape: 'square', c: '#ff3b4e', dark: '#a81224', cx: 52, range: 24, ph: 0, hat: 'crown' },
+    { shape: 'circle', c: '#2e8bff', dark: '#0b4fa8', cx: 148, range: 20, ph: .31, hat: null },
+    { shape: 'tri', c: '#ffc93c', dark: '#c47f00', cx: 240, range: 22, ph: .57, hat: 'party' },
+    { shape: 'square', c: '#2ee66b', dark: '#0d8a3c', cx: 336, range: 24, ph: .83, hat: null },
+    { shape: 'circle', c: '#b44dff', dark: '#6d1bb8', cx: 430, range: 20, ph: .18, hat: 'crown' },
   ];
 
   const px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
@@ -90,7 +98,7 @@
   }
 
   function cloud(c, t) {
-    const x = ((c.x + t * c.v) % (W + 120)) - 60, y = c.y, w = c.w;
+    const x = c.x + Math.sin(TAU * t / LOOP + c.i * 1.93) * 17, y = c.y + Math.sin(TAU * t / LOOP + c.i) * 1.5, w = c.w;
     const body = '#1b2f66', top = '#2c4a8f', shade = '#12224e';
     px(x + 6, y + 6, w - 12, 7, body);
     px(x + 12, y + 2, w * .38, 6, body);
@@ -117,15 +125,16 @@
     grass.forEach(g => px(g.x, g.y - g.h, 1, g.h, g.c));
     flowers.forEach((f, i) => {
       px(f.x, f.y, 2, 2, f.c);
-      if (Math.sin(t * 2 + i) > .55) px(f.x, f.y - 1, 1, 1, '#ffffff');
+      if (Math.sin(qf(2) * t + i) > .55) px(f.x, f.y - 1, 1, 1, '#ffffff');
     });
   }
 
   function hero(h, t) {
-    const span = W + 40;
-    let x = (h.x + t * h.v) % span; if (x < -20) x += span;
-    const dir = h.v > 0 ? 1 : -1;
-    const bob = Math.abs(Math.sin(t * 7 + h.x)) * 2;
+    const p = ((t / LOOP) + h.ph) % 1;
+    const tri = p < .5 ? -1 + 4 * p : 3 - 4 * p;
+    const x = h.cx + tri * h.range;
+    const dir = p < .5 ? 1 : -1;
+    const bob = Math.abs(Math.sin(qf(7) * t + h.cx)) * 2;
     const y = 248 - bob, s = 16;
     px(x - 6, 249, 13, 2, 'rgba(0,0,0,.35)'); /* sombra no chão */
     ctx.fillStyle = h.c; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 1;
@@ -155,7 +164,7 @@
       const x0 = side ? W : 0, x1 = side ? W - 150 : 150;
       for (let i = 0; i <= 30; i++) {
         const p = i / 30, x = x0 + (x1 - x0) * p;
-        const y = 2 + Math.sin(p * Math.PI) * 16 + Math.sin(t * 1.6 + p * 5) * 1.2;
+        const y = 2 + Math.sin(p * Math.PI) * 16 + Math.sin(qf(1.6) * t + p * 5) * 1.2;
         px(x, y, 2, 1, 'rgba(255,255,255,.5)');
         if (i % 3 === 0 && i > 0 && i < 30) {
           const c = cols[(i / 3 + side * 2) % 5];
@@ -193,8 +202,8 @@
     heroes.forEach(h => hero(h, t));
     flies.forEach(f => {
       const x = f.x + Math.sin(t * f.v + f.p) * 9;
-      const y = f.y + Math.cos(t * f.v * .8 + f.p * 2) * 6 - (t * 2 + f.p * 10) % 14;
-      const a = .25 + .75 * Math.abs(Math.sin(t * 2.2 + f.p));
+      const y = f.y + Math.cos(t * f.v + f.p * 2) * 6 + Math.sin(TAU * t / LOOP + f.p) * 4;
+      const a = .25 + .75 * Math.abs(Math.sin(qf(2.2) * t + f.p));
       ctx.globalAlpha = a * .35; px(x - 2, y - 2, 5, 5, '#ffdf7a');
       ctx.globalAlpha = a; px(x, y, 2, 2, '#ffeeb0');
     });
@@ -202,9 +211,7 @@
     bunting(t);
   }
 
-  if (reduced) { draw(3.7); return; }
-
-  let raf = 0, last = 0, running = false;
+  let raf = 0, last = 0, running = false, videoOn = false;
   const frame = now => {
     if (!running) return;
     raf = requestAnimationFrame(frame);
@@ -214,11 +221,40 @@
   };
   const sync = () => {
     const on = menu.classList.contains('active') && !document.hidden;
-    if (on && !running) { running = true; raf = requestAnimationFrame(frame); }
-    else if (!on && running) { running = false; cancelAnimationFrame(raf); }
+    if (videoOn && video) {
+      if (on) video.play().catch(() => {});
+      else video.pause();
+    }
+    if (on && !videoOn && !running && !reduced) { running = true; raf = requestAnimationFrame(frame); }
+    else if ((!on || videoOn) && running) { running = false; cancelAnimationFrame(raf); }
   };
+  /* Vídeo de fundo (assets/menu-bg.webm/.mp4) tem prioridade quando existe;
+     se o arquivo ainda não foi subido ou falhar, o canvas por código assume
+     sem o fundo ficar parado. */
+  if (video && !reduced) {
+    video.addEventListener('canplay', () => {
+      videoOn = true;
+      video.classList.add('on');
+      sync();
+    });
+    const videoFail = () => {
+      if (!videoOn) { video.classList.remove('on'); sync(); return; }
+      videoOn = false;
+      video.classList.remove('on');
+      draw(performance.now() / 1000);
+      sync();
+    };
+    video.addEventListener('error', videoFail);
+    const sources = video.querySelectorAll('source');
+    if (sources.length) sources[sources.length - 1].addEventListener('error', videoFail);
+  } else if (video) {
+    video.removeAttribute('autoplay');
+    video.pause();
+  }
   new MutationObserver(sync).observe(menu, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', sync);
-  draw(0);
+  /* exposto para renderizar o loop em vídeo e para testes */
+  window.__menuScene = { draw, LOOP, canvas, stop: () => { running = false; cancelAnimationFrame(raf); } };
+  draw(reduced ? 3.7 : 0);
   sync();
 })();
