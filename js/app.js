@@ -15,8 +15,18 @@ const COLORS = { red:'#ff0000', blue:'#0d00ff', yellow:'#fff700', green:'#00ca14
 const FACES = [['padrao','Padrão','caras/Padrão.png'],['feliz','Feliz','caras/Feliz.png'],
   ['desconfiado','Desconfiado','caras/Desconfiado.png'],['raiva','Raiva','caras/Raiva.png'],
   ['dormindo','Dormindo','caras/Dormindo.png'],['robo','Robô','caras/Robo.png'],
-  ['ciclope','Ciclope','caras/Ciclope.png']];
-const HATS = [['nenhum','Nenhum',null],['coroa','Coroa','chapeus/coroa.png']];
+  ['ciclope','Ciclope','caras/ciclope.png']];
+const HATS = [['nenhum','Nenhum',null],
+  ['coroa','Coroa','chapeus/Coroa.png'],['mago','Mago','chapeus/mago.png'],['mago-2','Mago 2','chapeus/mago 2.png'],
+  ['cartola','Cartola','chapeus/Cartola.png'],['cartola-2','Cartola 2','chapeus/Cartola (2).png'],['antenas','Antenas','chapeus/Antenas.png'],
+  ['elfo','Elfo','chapeus/elfo.png'],['cozinheiro','Cozinheiro','chapeus/Chapeu_de_cozinheiro.png'],['gorro-natal','Gorro de Natal','chapeus/Gorro_de_natal.png'],
+  ['gorro-natal-2','Gorro de Natal 2','chapeus/Gorro_de_natal_2.png'],['festa','Chapéu de festa','chapeus/chapeu_de_festa.png'],['festa-2','Chapéu de festa 2','chapeus/chapeu_de_festa_2.png'],
+  ['festa-3','Chapéu de festa 3','chapeus/chapeu_de_festa_3.png'],['pirata','Pirata','chapeus/Um_chapeu_pirata.png'],['pirata-2','Pirata 2','chapeus/Um_chapeu_pirata (2).png'],
+  ['fazendeiro','Fazendeiro','chapeus/Um_chapeu_de_fazendeiro.png'],['chapeu','Chapéu','chapeus/Um_chapeu.png'],['boina','Boina','chapeus/Uma_boina.png'],
+  ['lacinho','Lacinho','chapeus/Um_lacinho.png'],['lacinho-2','Lacinho 2','chapeus/Um_lacinho_2.png'],['bone','Boné','chapeus/Um_bone.png'],
+  ['bone-2','Boné 2','chapeus/Um_bone_2.png'],['bone-3','Boné 3','chapeus/Um_bone_3.png'],['bone-4','Boné 4','chapeus/Um_bone_4.png'],
+  ['bone-5','Boné 5','chapeus/Um_bone_5.png'],['bone-6','Boné 6','chapeus/Um_bone_6.png'],['bone-7','Boné 7','chapeus/Um_bone_7.png'],
+  ['bone-8','Boné 8','chapeus/Um_bone_8.png'],['bone-9','Boné 9','chapeus/Um_bone_9.png'],['bone-10','Boné 10','chapeus/Um_bone_10.png']];
 const FACE_SRC=Object.fromEntries(FACES.map(([id,,src])=>[id,src]));
 const HAT_SRC=Object.fromEntries(HATS.filter(([, ,src])=>src).map(([id,,src])=>[id,src]));
 function normalizeAvatar(a){ a=a||{};
@@ -177,7 +187,8 @@ function drawAvatar(ctx,x,y,size,avatar,squash=0,angle=0){
   if(face&&face.complete&&face.naturalWidth){ ctx.imageSmoothingEnabled=false;
     ctx.drawImage(face,-s*.45,-s*.45,s*.9,s*.9); ctx.imageSmoothingEnabled=true; }
   if(avatar.hat&&HAT_SRC[avatar.hat]){ const hat=loadImg(HAT_SRC[avatar.hat]);
-    if(hat&&hat.complete&&hat.naturalWidth) ctx.drawImage(hat,-s/2,-s/2-s*.68,s,s); }
+    if(hat&&hat.complete&&hat.naturalWidth){ ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(hat,-s*.54,-s/2+s*.30-s*1.08,s*1.08,s*1.08); ctx.imageSmoothingEnabled=true; } }
   ctx.restore();
 }
 /* Sprite de avatar pré-renderizado: sombra/gradiente/contornos uma vez só;
