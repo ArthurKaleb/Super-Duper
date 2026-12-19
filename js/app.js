@@ -25,7 +25,9 @@ function normalizeAvatar(a){ a=a||{};
   return a; }
 const SHAPES = [['square','Quadrado'],['circle','Círculo'],['triangle','Triângulo'],['prism','Prisma'],['capsule','Cápsula']];
 const THEMES = [['original','Original'],['medieval','Medieval'],['floresta','Floresta'],['doces','Mundo dos Doces'],['noite','Noite de Mistérios'],['neon','Full HD 3D']];
-const SCENES = { gramado:null, cena1:'assets/cenas/cena1.png', cena2:'assets/cenas/cena2.png', cena3:'assets/cenas/cena3.png', cena4:'assets/cenas/cena4.png', cena5:'assets/cenas/cena5.png' };
+/* Cenários são as imagens que o Luciano colocou na pasta cenas/ do
+   repositório — uma opção para cada imagem. */
+const SCENES = { cena1:'cenas/cena1.png', cena2:'cenas/cena2.png', cena3:'cenas/cena3.png', cena4:'cenas/cena4.png', cena5:'cenas/cena5.png' };
 const socket = io(); // transporte híbrido (js/net.js): direto WebRTC com fallback relay p/ rede móvel
 /* rota/qualidade da conexão: direto ou rota alternativa (relay), com latência */
 addEventListener('sd-net-status',(e)=>{
@@ -143,7 +145,7 @@ function normalizeQuestion(q,i=0){ q=q&&typeof q==='object'?q:{}; return {
 function normalizeProject(p){ p=p&&typeof p==='object'?p:{}; return {
   id:String(p.id||'proj-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
   name:String(p.name||'Novo projeto'), description:String(p.description||''), category:String(p.category||'Geral'),
-  backgroundScene:SCENES[p.backgroundScene]!==undefined?p.backgroundScene:'gramado',
+  backgroundScene:SCENES[p.backgroundScene]!==undefined?p.backgroundScene:'cena1',
   questions:Array.isArray(p.questions)?p.questions.map(normalizeQuestion):[] }; }
 function loadProjects(){ try{ const raw=JSON.parse(localStorage.getItem(STORE_KEY)||'null');
     if(Array.isArray(raw)&&raw.length) return raw.map(normalizeProject); }catch(e){}
@@ -320,7 +322,7 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     Host.sceneImg=loadImg(SCENES[project.backgroundScene]);
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code+'&v=20261218-uifix4';
+    const joinUrl=base+'?sala='+res.code+'&v=20261218-uifix5';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }
@@ -646,13 +648,13 @@ function arenaBackground(){
   const sceneReady=scene&&scene.complete&&scene.naturalWidth;
   const activeKey=Host.phase==='espera'?'espera':
     Host.zoneOrder.join('')+['A','B','C','D'].map(L=>Host.zoneActive[L]?'1':'0').join('');
-  const key=(sceneReady?scene.src:'gramado')+'|'+activeKey+'|'+Host.quality;
+  const key=(sceneReady?scene.src:'carregando')+'|'+activeKey+'|'+Host.quality;
   if(Host.bgCache&&Host.bgKey===key) return Host.bgCache;
   const cv=Host.bgCache||document.createElement('canvas');
   cv.width=cv.height=ARENA;
   const ctx=cv.getContext('2d');
   if(sceneReady){ ctx.drawImage(scene,0,0,ARENA,ARENA);
-    ctx.fillStyle='#010c2055'; ctx.fillRect(0,0,ARENA,ARENA); }
+    ctx.fillStyle='#010c2022'; ctx.fillRect(0,0,ARENA,ARENA); }
   else { const g=ctx.createLinearGradient(0,0,0,ARENA); g.addColorStop(0,'#33b527'); g.addColorStop(1,'#228e18');
     ctx.fillStyle=g; ctx.fillRect(0,0,ARENA,ARENA);
     ctx.fillStyle='#ffffff10'; const cell=ARENA/8;
