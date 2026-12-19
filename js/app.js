@@ -15,7 +15,11 @@ const COLORS = { red:'#ff0000', blue:'#0d00ff', yellow:'#fff700', green:'#00ca14
 const FACES_FALLBACK = [['padrao','Padrão','caras/Padrão.png'],['feliz','Feliz','caras/Feliz.png'],
   ['desconfiado','Desconfiado','caras/Desconfiado.png'],['raiva','Raiva','caras/Raiva.png'],
   ['dormindo','Dormindo','caras/Dormindo.png'],['robo','Robô','caras/Robo.png'],
-  ['ciclope','Ciclope','caras/ciclope.png']];
+  ['ciclope','Ciclope','caras/ciclope.png'],
+  ['caras-simples-sem-pele-apena','Caras Simples Sem Pele Apena','caras/Caras_simples_sem_pele_apena.png'],
+  ['caras-simples-sem-pele-apena-2','Caras Simples Sem Pele Apena 2','caras/Caras_simples_sem_pele_apena_2.png'],
+  ['caras-simples-sem-pele-apena-3','Caras Simples Sem Pele Apena 3','caras/Caras_simples_sem_pele_apena_3.png'],
+  ['caras-simples-sem-pele-apena-4','Caras Simples Sem Pele Apena 4','caras/Caras_simples_sem_pele_apena_4.png']];
 const HATS_FALLBACK = [['nenhum','Nenhum',null],
   ['coroa','Coroa','chapeus/Coroa.png'],['mago','Mago','chapeus/mago.png'],['mago-2','Mago 2','chapeus/mago 2.png'],
   ['cartola','Cartola','chapeus/Cartola.png'],['cartola-2','Cartola 2','chapeus/Cartola (2).png'],['antenas','Antenas','chapeus/Antenas.png'],
@@ -34,21 +38,68 @@ const HATS_FALLBACK = [['nenhum','Nenhum',null],
    falhar (offline/limite de requisições), vale a lista embutida acima. */
 let FACES=FACES_FALLBACK, HATS=HATS_FALLBACK;
 let FACE_SRC={}, HAT_SRC={};
+/* Ids da lista embutida x ids gerados do nome do arquivo (dinâmico) e ids
+   bem antigos: todos apontam para o mesmo item, nos dois sentidos. Sem
+   isso, celular com lista nova e host com lista antiga (ou o contrário)
+   não reconheciam o chapéu um do outro e ele sumia no host. */
 const AVATAR_ALIASES={pirata:'chapeu-pirata','pirata-2':'chapeu-pirata-2',
   fazendeiro:'chapeu-de-fazendeiro',cozinheiro:'chapeu-de-cozinheiro',
   'gorro-natal':'gorro-de-natal','gorro-natal-2':'gorro-de-natal-2',
-  festa:'chapeu-de-festa','festa-2':'chapeu-de-festa-2','festa-3':'chapeu-de-festa-3'};
+  festa:'chapeu-de-festa','festa-2':'chapeu-de-festa-2','festa-3':'chapeu-de-festa-3',
+  'chapeu-mago':'mago'};
+const AVATAR_ALIASES_REV=Object.fromEntries(Object.entries(AVATAR_ALIASES).map(([a,b])=>[b,a]));
+function avatarEquivalentId(id,map){
+  if(!id) return null;
+  if(map[id]) return id;
+  if(AVATAR_ALIASES[id]&&map[AVATAR_ALIASES[id]]) return AVATAR_ALIASES[id];
+  if(AVATAR_ALIASES_REV[id]&&map[AVATAR_ALIASES_REV[id]]) return AVATAR_ALIASES_REV[id];
+  return null;
+}
 function refreshAvatarMaps(){
   FACE_SRC=Object.fromEntries(FACES.map(([id,,src])=>[id,src]));
   HAT_SRC=Object.fromEntries(HATS.filter(([, ,src])=>src).map(([id,,src])=>[id,src])); }
 refreshAvatarMaps();
 function defaultFaceId(){ return FACE_SRC.padrao?'padrao':(FACES[0]&&FACES[0][0])||'padrao'; }
 function normalizeAvatar(a){ a=a||{};
-  if(AVATAR_ALIASES[a.face]&&FACE_SRC[AVATAR_ALIASES[a.face]]) a.face=AVATAR_ALIASES[a.face];
-  if(AVATAR_ALIASES[a.hat]&&HAT_SRC[AVATAR_ALIASES[a.hat]]) a.hat=AVATAR_ALIASES[a.hat];
-  if(!FACE_SRC[a.face]) a.face=defaultFaceId();
-  if(a.hat!=='nenhum'&&!HAT_SRC[a.hat]) a.hat='nenhum';
+  delete a.faceSrc; delete a.hatSrc; // caminho vai só na mensagem, não no salvo
+  a.face=avatarEquivalentId(a.face,FACE_SRC)||defaultFaceId();
+  a.hat=a.hat==='nenhum'?'nenhum':(avatarEquivalentId(a.hat,HAT_SRC)||'nenhum');
   return a; }
+/* Avatar recebido de um jogador: NUNCA descartar rosto/chapéu só porque a
+   lista deste aparelho ainda não conhece o id. Guarda o id como veio,
+   registra o caminho da imagem que veio junto (ou o equivalente na lista
+   local) e carrega a imagem sob demanda; ao terminar de carregar, o
+   sprite é refeito e o item aparece no host. */
+function resolveAvatarSrcs(a){ a=a&&typeof a==='object'?a:{};
+  const faceEq=avatarEquivalentId(a.face,FACE_SRC);
+  a.faceSrc=a.faceSrc||(faceEq?FACE_SRC[faceEq]:null)||FACE_SRC[defaultFaceId()]||null;
+  if(a.face&&a.faceSrc&&!FACE_SRC[a.face]) FACE_SRC[a.face]=a.faceSrc;
+  if(!a.hat||a.hat==='nenhum'){ a.hat='nenhum'; delete a.hatSrc; }
+  else { const hatEq=avatarEquivalentId(a.hat,HAT_SRC);
+    a.hatSrc=a.hatSrc||(hatEq?HAT_SRC[hatEq]:null);
+    if(a.hatSrc&&!HAT_SRC[a.hat]) HAT_SRC[a.hat]=a.hatSrc;
+    if(!a.hatSrc) delete a.hatSrc; }
+  if(a.faceSrc) loadImg(a.faceSrc);
+  if(a.hatSrc) loadImg(a.hatSrc);
+  try{ avatarSprites.clear(); }catch(e){}
+  return a; }
+/* Mensagem de avatar: vai o avatar completo + caminho das imagens, para o
+   host não depender de a lista dele estar igual à do celular. */
+function avatarPayload(){
+  return { shape:myAvatar.shape, color:myAvatar.color, face:myAvatar.face, hat:myAvatar.hat,
+    faceSrc:FACE_SRC[myAvatar.face]||null,
+    hatSrc:myAvatar.hat!=='nenhum'?(HAT_SRC[myAvatar.hat]||null):null };
+}
+let avatarSendTimer=0, avatarSentAt=0;
+function sendAvatar(force){
+  const now=Date.now();
+  const doSend=()=>{ avatarSentAt=Date.now(); avatarSendTimer=0;
+    try{ socket.emit('player:avatar',avatarPayload()); }catch(e){} };
+  /* Trocas rápidas: manda a primeira na hora e a última logo em seguida
+     (latest-wins), sem enfileirar uma fila de mensagens velhas no relay. */
+  if(force||now-avatarSentAt>=150){ clearTimeout(avatarSendTimer); doSend(); }
+  else if(!avatarSendTimer) avatarSendTimer=setTimeout(doSend,160);
+}
 function avatarIdFromFile(name){
   return name.replace(/\.[^.]+$/,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     .toLowerCase().replace(/^(um|uma)[_\s-]+/,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
@@ -76,11 +127,19 @@ function applyAvatarLists(faces,hats){
   FACES.forEach(([, ,src])=>loadImg(src));
   HATS.forEach(([, ,src])=>loadImg(src));
   try{ avatarSprites.clear(); }catch(e){}
-  try{ if(typeof myAvatar!=='undefined'){ normalizeAvatar(myAvatar);
-    localStorage.setItem('sd-avatar',JSON.stringify(myAvatar)); } }catch(e){}
+  /* Lista nova chegou: heróis já na sala ganham o caminho das imagens e
+     o chapéu que faltava passa a desenhar, sem o jogador trocar de novo. */
+  try{ if(typeof Host!=='undefined') Host.players.forEach(p=>resolveAvatarSrcs(p.avatar)); }catch(e){}
+  try{ if(typeof myAvatar!=='undefined'){ const before=myAvatar.face+'|'+myAvatar.hat;
+      normalizeAvatar(myAvatar);
+      localStorage.setItem('sd-avatar',JSON.stringify(myAvatar));
+      if(before!==myAvatar.face+'|'+myAvatar.hat&&typeof role!=='undefined'&&role==='player') sendAvatar(true);
+    } }catch(e){}
   const ed=$('#avatar-editor-2'), panel=$('#skin-panel');
-  if(ed&&panel&&!panel.hidden&&typeof buildAvatarEditor==='function')
-    buildAvatarEditor(ed,()=>{ try{socket.emit('player:avatar',myAvatar);}catch(e){} });
+  if(ed&&panel&&!panel.hidden&&typeof buildAvatarEditor==='function'){
+    const openTab=ed.querySelector('.avatar-tab.sel');
+    buildAvatarEditor(ed,()=>sendAvatar(),openTab?openTab.dataset.category:null);
+  }
 }
 function loadAvatarListsDynamic(){
   try{ const cached=JSON.parse(localStorage.getItem('sd-avatar-lists')||'null');
@@ -148,7 +207,12 @@ $$('[data-back]').forEach(b=>b.addEventListener('click',()=>show('scr-menu')));
 /* ---------- imagens (caras/chapeus/cenas) ---------- */
 const imgCache = {};
 function loadImg(src){ if(!src) return null; if(!imgCache[src]){ const i=new Image(); i.decoding='async';
-    i.onload=()=>{ try{ avatarSprites.clear(); }catch(e){} }; i.src=src; imgCache[src]=i; } return imgCache[src]; }
+    i.onload=()=>{ try{ avatarSprites.clear(); }catch(e){} };
+    /* Falhou (rede/cache velho): não guarda o erro para sempre — limpa e
+       tenta de novo na próxima vez que o item for desenhado. */
+    i.onerror=()=>{ i._failed=true; try{ avatarSprites.clear(); }catch(e){}
+      setTimeout(()=>{ if(imgCache[src]===i) delete imgCache[src]; },3000); };
+    i.src=src; imgCache[src]=i; } return imgCache[src]; }
 FACES.forEach(([, ,src])=>loadImg(src));
 HATS.forEach(([, ,src])=>loadImg(src));
 loadAvatarListsDynamic();
@@ -247,10 +311,13 @@ function drawAvatar(ctx,x,y,size,avatar,squash=0,angle=0){
   ctx.fill(); ctx.shadowBlur=0; ctx.stroke(); ctx.strokeStyle='#000'; ctx.lineWidth=4; ctx.stroke();
   const grad=ctx.createLinearGradient(0,-h,0,h); grad.addColorStop(0,'#ffffff55'); grad.addColorStop(.45,'#ffffff00'); grad.addColorStop(1,'#00000033');
   ctx.fillStyle=grad; ctx.fill();
-  const face=loadImg(FACE_SRC[avatar.face]||FACE_SRC.padrao);
+  const face=loadImg(avatar.faceSrc||FACE_SRC[avatar.face]||
+    FACE_SRC[avatarEquivalentId(avatar.face,FACE_SRC)]||FACE_SRC[defaultFaceId()]);
   if(face&&face.complete&&face.naturalWidth){ ctx.imageSmoothingEnabled=false;
     ctx.drawImage(face,-s*.45,-s*.45,s*.9,s*.9); ctx.imageSmoothingEnabled=true; }
-  if(avatar.hat&&HAT_SRC[avatar.hat]){ const hat=loadImg(HAT_SRC[avatar.hat]);
+  const hatSrc=avatar.hat&&avatar.hat!=='nenhum'
+    ?(avatar.hatSrc||HAT_SRC[avatar.hat]||HAT_SRC[avatarEquivalentId(avatar.hat,HAT_SRC)]):null;
+  if(hatSrc){ const hat=loadImg(hatSrc);
     if(hat&&hat.complete&&hat.naturalWidth){ ctx.imageSmoothingEnabled=false;
       ctx.drawImage(hat,-s*.54,-s/2+s*.30-s*1.08,s*1.08,s*1.08); ctx.imageSmoothingEnabled=true; } }
   ctx.restore();
@@ -260,7 +327,7 @@ function drawAvatar(ctx,x,y,size,avatar,squash=0,angle=0){
 const avatarSprites=new Map();
 function avatarSprite(avatar,size){
   const bucket=Math.round(size/4)*4;
-  const key=[avatar.shape,avatar.color,avatar.face,avatar.hat,bucket].join('|');
+  const key=[avatar.shape,avatar.color,avatar.face,avatar.hat,avatar.faceSrc||'',avatar.hatSrc||'',bucket].join('|');
   let cv=avatarSprites.get(key);
   if(cv) return cv;
   const pad=Math.ceil(bucket*.95), dim=bucket+pad*2;
@@ -284,7 +351,7 @@ function randomizeAvatar(){
   try{ localStorage.setItem('sd-avatar',JSON.stringify(myAvatar)); }catch(e){}
   return myAvatar;
 }
-function buildAvatarEditor(container,onChange){
+function buildAvatarEditor(container,onChange,initialTab){
   container.innerHTML=''; container.classList.add('avatar-editor');
   const prev=document.createElement('div'); prev.className='avatar-preview';
   const cv=document.createElement('canvas'); cv.width=cv.height=440; prev.appendChild(cv); container.appendChild(prev);
@@ -343,7 +410,7 @@ function buildAvatarEditor(container,onChange){
     panel.appendChild(grid); panels.appendChild(panel); panelEls.push(panel);
   });
   wrap.appendChild(tabBar); wrap.appendChild(panels); container.appendChild(wrap);
-  selectTab(0);
+  selectTab(Math.max(0,categories.findIndex(c=>c.id===initialTab)));
   paint(); const iv=setInterval(()=>{ if(!document.body.contains(cv)){clearInterval(iv);return;} if(document.hidden||!cv.getClientRects().length) return; paint(); },160);
 }
 
@@ -397,7 +464,7 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     Host.sceneImg=loadImg(SCENES[project.backgroundScene]);
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix10';
+    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix13';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }
@@ -427,7 +494,7 @@ socket.on('player:joined',({id,name,avatar})=>{ if(role!=='host') return;
   const spots=[[180,180],[540,180],[180,540],[540,540],[360,160],[160,360],[560,360],[360,560]];
   const s=spots[Host.players.size%spots.length];
   const px=s[0]+(Math.random()*60-30), py=s[1]+(Math.random()*60-30);
-  Host.players.set(id,{id,name,avatar,x:px,y:py,px,py,vx:0,vy:0,
+  Host.players.set(id,{id,name,avatar:resolveAvatarSrcs(avatar),x:px,y:py,px,py,vx:0,vy:0,
     ix:0,iy:0,sx:0,sy:0,lastInputAt:performance.now(),phase:Math.random()*6.28,
     score:0,streak:0,dashCd:0,dashT:0,fx:{},squash:0,trail:[],dust:0,spawnT:0});
   Host.playerList=[...Host.players.values()]; Host.drawList=Host.playerList.slice();
@@ -456,7 +523,7 @@ socket.on('player:left',({id})=>{ if(role!=='host') return; const p=Host.players
     toast(`${p.name} saiu da sala.`); }
   updateRanking(); updateHostMeta(); });
 socket.on('player:input',({id,x,y})=>{ const p=Host.players.get(id); if(p){ p.ix=x; p.iy=y; p.lastInputAt=performance.now(); } });
-socket.on('player:avatar',({id,avatar})=>{ const p=Host.players.get(id); if(p) p.avatar=avatar; });
+socket.on('player:avatar',({id,avatar})=>{ const p=Host.players.get(id); if(p) p.avatar=resolveAvatarSrcs(avatar); });
 socket.on('player:dash',({id})=>{ const p=Host.players.get(id); if(!p||!Host.opts.dash||p.dashCd>0) return;
   let dx=p.ix,dy=p.iy; const m=Math.hypot(dx,dy);
   if(m<.15){ dx=p.vx; dy=p.vy; const m2=Math.hypot(dx,dy)||1; dx/=m2; dy/=m2; } else { dx/=m; dy/=m; }
@@ -815,13 +882,13 @@ $('#join-btn').onclick=()=>{
   if(!code) return $('#join-error').textContent='Digite o código da sala (ex.: ADCE-123456).';
   Sound.ensure(); randomizeAvatar();
   btn.disabled=true; btn.textContent='CONECTANDO…'; $('#join-error').textContent='Conectando…';
-  socket.emit('player:join',{code,name,avatar:myAvatar},(res)=>{
+  socket.emit('player:join',{code,name,avatar:avatarPayload()},(res)=>{
     btn.disabled=false; btn.textContent='ENTRAR';
     if(!res||!res.ok){ $('#join-error').textContent=(res&&res.error)||'Não consegui entrar. Toque em ENTRAR para tentar de novo.'; Sound.wrong(); return; }
     role='player'; Player.id=res.id; Player.code=res.code; Player.name=name; Player.score=0;
     $('#ctrl-name').textContent=name; $('#ctrl-score').textContent='0 pts';
     setCtrlStatus('Na sala de espera — ande pela arena!'); $('#join-error').textContent='';
-    buildAvatarEditor($('#avatar-editor-2'),()=>socket.emit('player:avatar',myAvatar));
+    buildAvatarEditor($('#avatar-editor-2'),()=>sendAvatar());
     setPlayerPhase('espera'); // botão de personalizar aparece no lobby
     show('scr-controller'); Sound.join(); vibrate(60);
     try{ screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch(e){}
@@ -858,9 +925,14 @@ socket.on('net:lost',()=>{ if(role!=='player')return;
   setCtrlStatus('❌ Conexão perdida. Toque em RECONECTAR para voltar com o mesmo herói.','#ff4d73');
   $('#ctrl-reconnect').hidden=false; vibrate(200); });
 socket.on('net:reconnected',(d)=>{ if(role!=='player')return; if(d&&d.id) Player.id=d.id;
-  $('#ctrl-reconnect').hidden=true; setCtrlStatus('✅ Reconectado — mesmo herói, mesmos pontos!','#00ff0d'); });
-$('#btn-skin').onclick=()=>{ $('#skin-panel').hidden=false; Sound.click(); };
-$('#skin-close').onclick=()=>{ $('#skin-panel').hidden=true; socket.emit('player:avatar',myAvatar); Sound.click(); };
+  $('#ctrl-reconnect').hidden=true; setCtrlStatus('✅ Reconectado — mesmo herói, mesmos pontos!','#00ff0d');
+  sendAvatar(true); });
+/* Convergência: se alguma mensagem de avatar se perdeu no caminho, o host
+   volta a ficar igual ao celular sozinho, sem o jogador trocar de novo. */
+setInterval(()=>{ if(role==='player'&&playerPhase==='espera'&&!document.hidden) sendAvatar(true); },5000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&role==='player') sendAvatar(true); });
+$('#btn-skin').onclick=()=>{ $('#skin-panel').hidden=false; sendAvatar(true); Sound.click(); };
+$('#skin-close').onclick=()=>{ $('#skin-panel').hidden=true; sendAvatar(true); Sound.click(); };
 socket.on('kicked',()=>{ if(role!=='player')return; hideCtrlVai(); role=null; toast('Você foi removido da sala.'); show('scr-menu'); });
 socket.on('room:closed',()=>{ if(role!=='player')return; hideCtrlVai(); role=null; toast('A sala foi fechada pelo host.'); show('scr-menu'); });
 let lastSnapUi='';

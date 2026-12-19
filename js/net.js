@@ -42,15 +42,34 @@
     bytes.forEach(function (b) { s += ('0' + b.toString(16)).slice(-2); });
     return s;
   }
+  /* Rostos/chapéus são dinâmicos (pastas caras/ e chapeus/ do repositório):
+     NÃO usar lista fixa de ids aqui — ela descartava todo chapéu novo e o
+     herói aparecia sem chapéu no host. Aceita qualquer id seguro e, junto,
+     o caminho da imagem (faceSrc/hatSrc) para o host desenhar mesmo se a
+     lista dele ainda estiver desatualizada. Só caminhos do próprio jogo. */
   function sanitizeAvatar(a) {
     a = a && typeof a === 'object' ? a : {};
     var pick = function (v, list, def) { return list.indexOf(v) >= 0 ? v : def; };
-    return {
+    var safeId = function (v, def) {
+      return (typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(v)) ? v : def;
+    };
+    var safeSrc = function (v) {
+      if (typeof v !== 'string' || v.length > 300) return null;
+      if (/^(caras|chapeus|assets)\/[^\s"'<>\\]+$/.test(v) && v.indexOf('..') < 0) return v;
+      if (/^https:\/\/raw\.githubusercontent\.com\/ArthurKaleb\/Super-Duper\/[^\s"'<>\\]+$/.test(v)) return v;
+      if (/^https:\/\/arthurkaleb\.github\.io\/Super-Duper\/[^\s"'<>\\]+$/.test(v)) return v;
+      return null;
+    };
+    var out = {
       shape: pick(a.shape, ['square', 'circle', 'triangle', 'prism', 'capsule'], 'square'),
       color: pick(a.color, ['red', 'blue', 'yellow', 'green', 'purple', 'pink', 'cyan', 'orange'], 'red'),
-      face: pick(a.face, ['padrao','feliz','desconfiado','raiva','dormindo','robo','ciclope'], 'padrao'),
-      hat: pick(a.hat, ['nenhum','coroa','chapeu-mago','bone','chifre','flor','capacete'], 'nenhum')
+      face: safeId(a.face, 'padrao'),
+      hat: safeId(a.hat, 'nenhum')
     };
+    var fs = safeSrc(a.faceSrc), hs = safeSrc(a.hatSrc);
+    if (fs) out.faceSrc = fs;
+    if (hs && out.hat !== 'nenhum') out.hatSrc = hs;
+    return out;
   }
   function clampNum(n) { return Math.max(-1, Math.min(1, Number(n) || 0)); }
   function normalizeCode(raw) {
