@@ -848,3 +848,6 @@ body[data-theme="neon"] .btn{box-shadow:0 6px 0 var(--black),inset 4px 4px 0 rgb
 #scr-editor .alts-edit{gap:16px}
 #scr-editor .alts-edit label{padding:12px;gap:8px}
 #ed-add-q{padding:16px 18px;line-height:1.7;white-space:normal}
+/* botão adicionar pergunta nunca espremido pela coluna */
+#ed-add-q{flex:0 0 auto;min-height:fit-content}
+#ed-qlist .q-item{flex:0 0 auto}
