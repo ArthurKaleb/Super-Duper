@@ -871,3 +871,99 @@ body[data-theme="neon"] .btn{box-shadow:0 6px 0 var(--black),inset 4px 4px 0 rgb
   animation:manualWaitPulse 1.4s steps(6) infinite}
 @keyframes manualWaitPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
 @media (prefers-reduced-motion:reduce){#host-next.manual-waiting{animation:none}}
+
+/* ----- TODOS OS HERÓIS: tela final com a turma inteira -----
+   Top 3 com medalha e boneco em destaque + TODOS os outros em cartões
+   (boneco, nome, posição, pontos, título positivo). Densidade por nº de
+   jogadores: cabe todo mundo de uma vez na arena, sem rolar, até 40.
+   Tamanhos em cqh = % da altura da própria tela final (arena), então
+   escala igual no notebook e na TV. Identidade retrô quadrada e paleta
+   original preservadas; botões sempre visíveis no rodapé. */
+/* position/inset reafirmados: uma camada antiga põe #podium como relative
+   e a tela final caía embaixo da arena, cortada. */
+#podium{position:absolute;inset:0;container-type:size;
+  justify-content:flex-start;gap:8px;
+  padding:14px;overflow:hidden;
+  --h1:4.6cqh;--h2:2.5cqh;--top-av:17cqh;--card-av:10.5cqh;
+  --top-name:3.9cqh;--name:3.1cqh;--title:2.55cqh;--meta:2.55cqh;--gap:8px}
+#podium.density-xl{--h1:6cqh;--h2:3cqh;--top-av:30cqh;--top-name:5cqh;
+  --title:3.4cqh;--meta:3.4cqh}
+#podium.density-lg{--top-av:20cqh;--card-av:11cqh;--top-name:4.2cqh;
+  --name:3.4cqh;--title:2.8cqh;--meta:2.8cqh}
+#podium.density-sm{--h1:4cqh;--h2:2.2cqh;--top-av:11.5cqh;--card-av:5.4cqh;
+  --top-name:3.3cqh;--name:2.65cqh;--title:2.05cqh;--meta:2.05cqh;--gap:7px}
+#podium.density-xs{--h1:3.5cqh;--h2:1.9cqh;--top-av:9.8cqh;--card-av:4.3cqh;
+  --top-name:2.85cqh;--name:2.3cqh;--title:1.78cqh;--meta:1.85cqh;--gap:6px;
+  padding:10px}
+#podium h1{font-size:var(--h1);line-height:1.25;flex:none;max-width:100%}
+#podium h2{font-size:var(--h2);line-height:1.1;flex:none;max-width:100%;
+  font-family:var(--font);letter-spacing:2px}
+#podium-top{display:flex;gap:var(--gap);justify-content:center;align-items:stretch;
+  width:100%;flex:none;min-height:0}
+#podium.no-rest #podium-top{flex:1 1 auto;align-items:center}
+#podium-list{display:flex;flex-wrap:wrap;gap:var(--gap);align-content:center;
+  justify-content:center;width:100%;flex:1 1 auto;min-height:0;
+  max-height:none;overflow:hidden;font-size:inherit}
+#podium.no-rest #podium-list{display:none}
+.hero-empty{font-size:32px;font-weight:800;align-self:center}
+.hero-card{position:relative;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:1px;min-width:0;min-height:0;overflow:hidden;
+  background:var(--panel);color:var(--ink);border:4px solid var(--black);
+  border-radius:0;box-shadow:5px 5px 0 var(--black);padding:6px 4px;text-align:center}
+#podium-list .hero-card{
+  width:calc((100% - (var(--cols,4) - 1)*var(--gap))/var(--cols,4));
+  height:calc((100% - (var(--rows,2) - 1)*var(--gap))/var(--rows,2))}
+/* boneco nunca encolhe a ponto de sumir: quem cede é o texto ao redor */
+.hero-avatar{height:var(--card-av);width:auto;flex:none}
+.hero-text{display:flex;flex-direction:column;align-items:center;gap:0;
+  min-width:0;max-width:100%;flex:none}
+.hero-name{font-size:var(--name);line-height:1.05;font-weight:800;max-width:100%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-title{font-size:var(--title);line-height:1.05;color:var(--gold);
+  max-width:100%;overflow:hidden;text-align:center}
+.hero-name.name-long{font-size:calc(var(--name)*.8)}
+.hero-name.name-xlong{font-size:calc(var(--name)*.66)}
+.hero-title.title-long{font-size:calc(var(--title)*.85)}
+.hero-top .hero-name.name-long{font-size:calc(var(--top-name)*.8)}
+.hero-meta{font-size:var(--meta);line-height:1.05;color:var(--muted)}
+.hero-pos{position:absolute;top:2px;left:5px;z-index:1;
+  font-size:calc(var(--meta)*.95);line-height:1.1;font-weight:800;
+  color:var(--accent);text-shadow:2px 2px 0 var(--black)}
+/* top 3: destaque com medalha, campeão no meio, maior e dourado */
+.hero-top{flex:1 1 0;max-width:32%;padding:8px 6px}
+#podium.density-xl .hero-top{max-width:34%}
+.hero-top .hero-avatar{height:var(--top-av)}
+.hero-top .hero-name{font-size:var(--top-name)}
+.hero-top .hero-pos{font-size:calc(var(--top-name)*.95);color:var(--gold)}
+.hero-top.place-1{background:linear-gradient(180deg,var(--gold1),var(--gold) 60%,var(--gold3));
+  color:var(--gold-ink);border-width:5px;
+  box-shadow:6px 6px 0 var(--black),0 0 26px var(--gold)}
+.hero-top.place-1 .hero-avatar{height:calc(var(--top-av)*1.18)}
+.hero-top.place-1 .hero-title{color:var(--gold-ink);font-weight:800}
+.hero-top.place-1 .hero-meta{color:var(--gold-ink)}
+.hero-top.place-1 .hero-pos{color:var(--gold-ink);text-shadow:none}
+.hero-top.place-2{border-color:var(--accent)}
+.hero-top.place-3{border-color:var(--red)}
+/* turma grande: top 3 deitados (boneco à esquerda) para sobrar altura
+   para a grade de todo mundo; título pode quebrar em 2 linhas */
+#podium.density-sm .hero-top,#podium.density-xs .hero-top{
+  flex-direction:row;justify-content:flex-start;text-align:left;padding:6px 8px}
+#podium.density-sm .hero-top .hero-text,
+#podium.density-xs .hero-top .hero-text{align-items:flex-start;min-width:0}
+#podium.density-sm .hero-top .hero-pos,
+#podium.density-xs .hero-top .hero-pos{position:static;flex:none}
+#podium.density-xs .hero-title{line-height:1.02}
+/* turma cheia: posição e pontos nos cantos do cartão, boneco+nome+título
+   no meio — tudo visível sem espremer o boneco */
+#podium.density-sm #podium-list .hero-meta,
+#podium.density-xs #podium-list .hero-meta{position:absolute;top:2px;right:5px;
+  z-index:1;font-weight:800;text-shadow:2px 2px 0 var(--black)}
+/* título em até 2 linhas com altura reservada: nada corta, cartões alinham */
+#podium.density-sm #podium-list .hero-title,
+#podium.density-xs #podium-list .hero-title{min-height:2.05em;
+  display:flex;align-items:center;justify-content:center}
+#podium.density-xs #podium-list .hero-card{padding:3px 2px}
+#podium-actions{display:flex;gap:10px;justify-content:center;width:100%;flex:none}
+#podium .btn{width:auto;flex:1 1 0;max-width:320px;min-height:46px;
+  padding:10px 14px;font-size:12px;line-height:1.4}
+@media (prefers-reduced-motion:reduce){#podium h1{animation:none}}

@@ -515,7 +515,7 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     Host.sceneImg=loadImg(sceneSrc(project.backgroundScene));
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix15';
+    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix16';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }
@@ -547,7 +547,7 @@ socket.on('player:joined',({id,name,avatar})=>{ if(role!=='host') return;
   const px=s[0]+(Math.random()*60-30), py=s[1]+(Math.random()*60-30);
   Host.players.set(id,{id,name,avatar:resolveAvatarSrcs(avatar),x:px,y:py,px,py,vx:0,vy:0,
     ix:0,iy:0,sx:0,sy:0,lastInputAt:performance.now(),phase:Math.random()*6.28,
-    score:0,streak:0,dashCd:0,dashT:0,fx:{},squash:0,trail:[],dust:0,spawnT:0});
+    score:0,streak:0,acertos:0,maiorSequencia:0,dashCd:0,dashT:0,fx:{},squash:0,trail:[],dust:0,spawnT:0});
   Host.playerList=[...Host.players.values()]; Host.drawList=Host.playerList.slice();
   burst(px,py,'#ffcc00',26,5); Sound.join();
   toast(`⚔️ ${name} entrou na batalha!`); updateRanking(); updateHostMeta(); sendCurrentState(id); });
@@ -561,8 +561,10 @@ function sendCurrentState(id){
     socket.emit('host:to',{id,evt:{type:'result',correct:Host.question.correct,
       explanation:Host.question.explanation,results:Host.results||{},manual:manualAdvanceOn()}});
   } else if(Host.phase==='podio'){
+    /* Reconectou no pódio: recebe o mesmo ranking com posição e título
+       positivo que todo mundo recebeu no fim da partida. */
     const list=[...Host.players.values()].sort((a,b)=>b.score-a.score);
-    socket.emit('host:to',{id,evt:{type:'podium',ranking:list.map(p=>({id:p.id,name:p.name,score:p.score}))}});
+    socket.emit('host:to',{id,evt:{type:'podium',ranking:podiumRanking(list)}});
   } else if(Host.phase==='contagem'){
     socket.emit('host:to',{id,evt:{type:'phase',phase:'contagem',qnum:Host.qIndex+1,total:Host.project.questions.length}});
   }
@@ -605,7 +607,7 @@ document.addEventListener('keydown',e=>{
 });
 function startMatch(){
   if(Host.players.size<(Host.opts.minPlayers||1)) return toast(`Precisa de pelo menos ${Host.opts.minPlayers} herói(s) para começar!`);
-  Host.players.forEach(p=>{ p.score=0; p.streak=0; });
+  Host.players.forEach(p=>{ p.score=0; p.streak=0; p.acertos=0; p.maiorSequencia=0; });
   Host.qIndex=-1; Host.resultEndsAt=0; clearManualWait(); hideCountdown(); $('#podium').hidden=true; $('#host-start').hidden=true;
   socket.emit('host:event',{type:'theme',theme:THEMES[themeIdx][0]});
   nextQuestion();
@@ -638,7 +640,9 @@ function endQuestion(){
   const q=Host.question; Host.phase='resultado'; Host.results={};
   Host.players.forEach(p=>{ const z=zoneAt(p.x,p.y), ok=z===q.correct;
     let gain=0;
-    if(ok){ p.streak++; gain=1000+Math.min(500,(p.streak-1)*125); p.score+=gain;
+    if(ok){ p.streak++; p.acertos=(p.acertos||0)+1;
+      p.maiorSequencia=Math.max(p.maiorSequencia||0,p.streak);
+      gain=1000+Math.min(500,(p.streak-1)*125); p.score+=gain;
       burst(p.x,p.y,'#00ff0d',34,6); burst(p.x,p.y,'#ffcc00',20,4); }
     else { p.streak=0; burst(p.x,p.y,'#ff0000',18,4); }
     Host.results[p.id]={ok,gain,zone:z,score:p.score,streak:p.streak}; });
@@ -666,17 +670,110 @@ function endQuestion(){
     Host.resultEndsAt=performance.now()+6500;
   }
 }
+/* ---------- TODOS OS HERÓIS: tela final com a turma inteira ----------
+   O sentido do jogo é a turma inteira aparecer na tela principal e se
+   sentir parte da batalha — ninguém some da foto final. Top 3 com medalha
+   e boneco em destaque; TODOS os outros em cartões com o boneco deles
+   (forma/cor/rosto/chapéu), nome, posição, pontos e um título positivo.
+   Ninguém sai humilhado: quem não acertou nenhuma também ganha título. */
+function heroTitles(list){
+  /* Maior nº de acertos entre quem não é o campeão: "Mente afiada" vai
+     para quem mais acertou sem levar o troféu (empate = todos ganham). */
+  const maxAcertosForaDoCampeao=list.slice(1)
+    .reduce((m,p)=>Math.max(m,p.acertos||0),0);
+  return list.map((p,i)=>{
+    if(i===0) return 'Campeão da turma 🏆';
+    if(maxAcertosForaDoCampeao>0&&(p.acertos||0)===maxAcertosForaDoCampeao)
+      return 'Mente afiada 🧠';
+    if((p.maiorSequencia||0)>=3) return 'Sequência de fogo 🔥';
+    if((p.acertos||0)>0) return 'Herói da turma ⭐';
+    return 'Não desistiu 💪';
+  });
+}
+/* Ranking que vai para os celulares (fim da partida e reconexão no pódio):
+   posição e título junto, para o celular mostrar o título do herói. */
+function podiumRanking(list){
+  const titles=heroTitles(list);
+  return list.map((p,i)=>({id:p.id,name:p.name,score:p.score,
+    position:i+1,title:titles[i],
+    acertos:p.acertos||0,maiorSequencia:p.maiorSequencia||0}));
+}
+/* Boneco do herói em canvas próprio, desenhado com o mesmo drawAvatar da
+   arena (forma/cor/rosto/chapéu exatamente os dele). Se o rosto/chapéu
+   ainda estiver carregando, repinta quando a imagem chegar. */
+function heroAvatarCanvas(avatar){
+  const s=200, cv=document.createElement('canvas');
+  cv.className='hero-avatar';
+  cv.width=Math.round(s*1.24); cv.height=Math.round(s*1.8);
+  cv.setAttribute('aria-hidden','true');
+  const paint=()=>{ const ctx=cv.getContext('2d');
+    ctx.clearRect(0,0,cv.width,cv.height);
+    drawAvatar(ctx,cv.width/2,s*1.25,s,avatar,0,0); };
+  paint();
+  const faceSrc=avatar&&(avatar.faceSrc||FACE_SRC[avatar.face]||
+    FACE_SRC[avatarEquivalentId(avatar.face,FACE_SRC)]||FACE_SRC[defaultFaceId()]);
+  const hatSrc=avatar&&avatar.hat&&avatar.hat!=='nenhum'
+    ?(avatar.hatSrc||HAT_SRC[avatar.hat]||HAT_SRC[avatarEquivalentId(avatar.hat,HAT_SRC)]):null;
+  [faceSrc,hatSrc].forEach(src=>{ const img=src&&loadImg(src);
+    if(img&&!img.complete) img.addEventListener('load',paint,{once:true}); });
+  return cv;
+}
+function heroCard(p,i,title,medal){
+  const card=document.createElement('div');
+  card.className='hero-card'+(medal?' hero-top place-'+(i+1):'');
+  card.dataset.playerId=p.id;
+  const pos=document.createElement('span'); pos.className='hero-pos';
+  pos.textContent=medal?medal+' '+(i+1)+'º':(i+1)+'º';
+  const name=document.createElement('span');
+  /* Nome/título compridos encolhem um pouco em vez de cortar: na tela
+     final ninguém aparece com o nome pela metade. */
+  name.className='hero-name'+(String(p.name).length>12?' name-xlong'
+    :String(p.name).length>9?' name-long':'');
+  name.textContent=p.name; name.title=p.name;
+  const ttl=document.createElement('span');
+  ttl.className='hero-title'+(title.length>16?' title-long':'');
+  ttl.textContent=title;
+  const meta=document.createElement('span'); meta.className='hero-meta';
+  meta.textContent=p.score+' pts';
+  const text=document.createElement('span'); text.className='hero-text';
+  text.append(name,ttl,meta);
+  card.append(pos,heroAvatarCanvas(p.avatar),text);
+  return card;
+}
+function renderPodium(list){
+  const podium=$('#podium'), top=$('#podium-top'), grid=$('#podium-list');
+  const titles=heroTitles(list), medals=['🥇','🥈','🥉'];
+  /* Densidade pela turma: quanto mais heróis, menor o cartão/boneco/fonte,
+     para caber TODO MUNDO de uma vez, sem rolar, até 40 jogadores. */
+  const n=list.length;
+  const density=n<=3?'xl':n<=8?'lg':n<=16?'md':n<=28?'sm':'xs';
+  podium.className='density-'+density+(n<=3?' no-rest':'');
+  /* Top 3 em ordem de pódio (2º, 1º, 3º), campeão no meio e maior. */
+  top.innerHTML='';
+  [1,0,2].filter(i=>i<n).forEach(i=>
+    top.appendChild(heroCard(list[i],i,titles[i],medals[i])));
+  const rest=list.slice(3);
+  const cols=rest.length<=10?Math.max(1,Math.ceil(rest.length/2))
+    :Math.min(8,Math.ceil(Math.sqrt(rest.length*1.55)));
+  const rows=Math.max(1,Math.ceil(rest.length/Math.max(1,cols)));
+  grid.style.setProperty('--cols',cols);
+  grid.style.setProperty('--rows',rows);
+  grid.innerHTML='';
+  if(!n){ const empty=document.createElement('div');
+    empty.className='hero-empty'; empty.textContent='Sem heróis.';
+    grid.appendChild(empty); }
+  rest.forEach((p,k)=>grid.appendChild(heroCard(p,k+3,titles[k+3],null)));
+}
 function finishMatch(){
   hideCountdown();
   Host.phase='podio';
   const list=[...Host.players.values()].sort((a,b)=>b.score-a.score);
-  const medals=['🥇','🥈','🥉'];
-  $('#podium-list').innerHTML=list.map((p,i)=>`<div>${medals[i]||(i+1)+'º'} ${esc(p.name)} — ${p.score} pts</div>`).join('')||'Sem heróis.';
+  renderPodium(list);
   $('#podium').hidden=false; clearManualWait(); $('#host-next').hidden=true; $('#host-start').hidden=false;
-  setHostQuestion('FIM DA BATALHA!','Heróis gloriosos!',null); $('#host-timer').textContent='';
+  setHostQuestion('FIM DA BATALHA!','Todos os heróis na tela!',null); $('#host-timer').textContent='';
   Sound.fanfare();
   for(let i=0;i<5;i++) setTimeout(()=>burst(120+Math.random()*480,120+Math.random()*300,['#ffcc00','#ff0000','#0d00ff','#00ff0d','#ae00ff'][i],46,7),i*260);
-  socket.emit('host:event',{type:'podium',ranking:list.map(p=>({id:p.id,name:p.name,score:p.score}))});
+  socket.emit('host:event',{type:'podium',ranking:podiumRanking(list)});
   updateRanking(); updateHostMeta();
 }
 /* power-ups */
@@ -1031,8 +1128,15 @@ socket.on('evt',(evt)=>{ if(role!=='player'||!evt) return;
     const wait=evt.manual?' ⏳ Aguardando o professor…':'';
     if(r&&r.ok){ setCtrlStatus(`✅ ACERTOU! +${r.gain} pts${wait}`,'#00ff0d'); Sound.correct(); vibrate([60,40,120]); }
     else { setCtrlStatus(`❌ Era a bandeira ${evt.correct}. ${evt.explanation||''}${wait}`,'#ff4d73'); Sound.wrong(); vibrate(180); } }
-  else if(evt.type==='podium'){ setPlayerPhase('podio'); hideCtrlVai(); const i=evt.ranking.findIndex(p=>p.id===Player.id);
-    setCtrlStatus(i===0?'🏆 VOCÊ VENCEU A BATALHA!':`Fim! Você ficou em ${i+1}º lugar.`,'#ffcc00');
+  else if(evt.type==='podium'){ setPlayerPhase('podio'); hideCtrlVai();
+    const ranking=Array.isArray(evt.ranking)?evt.ranking:[];
+    const i=ranking.findIndex(p=>p.id===Player.id), me=i>=0?ranking[i]:null;
+    const place=me&&me.position?me.position:i+1;
+    /* Com título: "Fim! 7º lugar — Herói da turma ⭐". Host antigo sem
+       título: mensagem de antes, sem quebrar. */
+    setCtrlStatus(i===0?'🏆 VOCÊ VENCEU A BATALHA!'
+      :me&&me.title?`Fim! ${place}º lugar — ${me.title}`
+      :i>=0?`Fim! Você ficou em ${place}º lugar.`:'Fim da batalha! 🏆','#ffcc00');
     Sound.fanfare(); vibrate([100,60,100,60,220]); }
 });
 /* Joystick analógico latest-wins: relógio fixo, vetor final nunca se perde,
