@@ -42,7 +42,8 @@ function toast(msg){
 }
 function show(id){ $$('.screen').forEach(s=>s.classList.toggle('active', s.id===id));
   document.body.dataset.screen=id; window.scrollTo(0,0); updateWakeLock();
-  if(id!=='scr-controller'){ hideCtrlVai(); const sp=$('#skin-panel'); if(sp) sp.hidden=true; }
+  if(id!=='scr-controller'){ hideCtrlVai(); const sp=$('#skin-panel'); if(sp) sp.hidden=true;
+    const lc=$('#leave-confirm'); if(lc) lc.hidden=true; }
   if(id!=='scr-host') hideCountdown();
 }
 /* Mantém a tela acesa durante host/controle (evita bloqueio no meio do jogo). */
@@ -265,7 +266,7 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     Host.sceneImg=loadImg(SCENES[project.backgroundScene]);
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code+'&v=20261218-joinfix1';
+    const joinUrl=base+'?sala='+res.code+'&v=20261218-uifix1';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }
@@ -273,8 +274,8 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
         toast('🔗 Link da sala copiado! Manda para os heróis.'); }
       catch(e){ prompt('Copie o link da sala:',joinUrl); } };
     $('#host-side').style.display='';
-    $('#host-ranking-title').style.display=Host.opts.ranking?'':'none';
-    $('#host-ranking').style.display=Host.opts.ranking?'':'none';
+    $('#host-ranking-panel').style.display=Host.opts.ranking?'':'none';
+    $('#scr-host').classList.toggle('ranking-off',!Host.opts.ranking);
     setHostQuestion('SALA DE ESPERA','Os heróis estão chegando… andem à vontade pela arena!',null);
     $('#host-start').hidden=false; $('#host-next').hidden=true; $('#podium').hidden=true;
     updateHostMeta(); updateRanking(); show('scr-host'); startHostLoop();
@@ -716,7 +717,11 @@ function showCtrlVai(){
 }
 function setCtrlStatus(t,color){ const el=$('#ctrl-status'); el.textContent=t; el.style.color=color||''; }
 function vibrate(ms){ try{ navigator.vibrate&&navigator.vibrate(ms); }catch(e){} }
-$('#ctrl-leave').onclick=()=>{ hideCtrlVai(); socket.disconnect(); role=null; show('scr-menu'); };
+function hideLeaveConfirm(){ const el=$('#leave-confirm'); if(el) el.hidden=true; }
+$('#ctrl-leave').onclick=()=>{ Sound.click(); $('#leave-confirm').hidden=false; $('#leave-cancel').focus(); };
+$('#leave-cancel').onclick=()=>{ hideLeaveConfirm(); Sound.click(); };
+$('#leave-confirm').addEventListener('click',(e)=>{ if(e.target.id==='leave-confirm') hideLeaveConfirm(); });
+$('#leave-yes').onclick=()=>{ hideLeaveConfirm(); hideCtrlVai(); socket.disconnect(); role=null; show('scr-menu'); };
 $('#ctrl-reconnect').onclick=()=>{ Sound.click(); setCtrlStatus('Tentando reconectar…'); socket.emit('player:reconnect'); };
 socket.on('net:lost',()=>{ if(role!=='player')return;
   setCtrlStatus('❌ Conexão perdida. Toque em RECONECTAR para voltar com o mesmo herói.','#ff4d73');

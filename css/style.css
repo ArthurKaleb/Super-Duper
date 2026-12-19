@@ -667,3 +667,50 @@ body[data-theme="neon"] .btn{box-shadow:0 6px 0 var(--black),inset 4px 4px 0 rgb
   #host-side{overflow:visible}
   #host-ranking{max-height:150px}
 }
+
+/* ----- controle celular: 🎨 redondo no centro, X no canto com confirmação ----- */
+#btn-skin{width:64px;height:64px;min-height:64px;padding:0;border-radius:50%;
+  font-size:32px;line-height:1;display:flex;align-items:center;justify-content:center}
+#btn-skin[hidden]{display:none!important}
+#ctrl-leave{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);
+  right:calc(env(safe-area-inset-right,0px) + 8px);left:auto;bottom:auto;z-index:45;
+  width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;
+  border:4px solid var(--black);background:linear-gradient(180deg,var(--btn1),var(--btn2));
+  color:var(--btn-ink);font-family:var(--display);font-size:20px;line-height:1;cursor:pointer;
+  box-shadow:4px 4px 0 var(--black);display:flex;align-items:center;justify-content:center}
+#ctrl-leave:active{transform:translateY(3px);box-shadow:1px 1px 0 var(--black)}
+#ctrl-top{padding-right:64px}
+#leave-confirm{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(0,0,0,.62)}
+#leave-confirm[hidden]{display:none!important}
+.leave-confirm-card{width:min(420px,100%);background:var(--panel2);color:var(--ink);
+  border:5px solid var(--black);box-shadow:8px 8px 0 var(--black);padding:22px;text-align:center}
+.leave-confirm-card h3{margin:0 0 18px;font-family:var(--display);font-size:16px;line-height:1.5}
+.leave-confirm-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.leave-confirm-actions .btn{min-width:120px;min-height:48px}
+
+/* ----- host: ranking à direita da arena, controles livres à esquerda ----- */
+#scr-host{max-width:min(1800px,100vw)}
+#scr-host.active{grid-template-columns:minmax(280px,25%) minmax(0,1fr) minmax(210px,18%);
+  grid-template-rows:minmax(0,1fr) auto;gap:16px}
+#scr-host.active.ranking-off{grid-template-columns:minmax(280px,25%) minmax(0,1fr)}
+#host-room-info,#host-question-box{grid-column:1;grid-row:1}
+#host-side{grid-column:1;grid-row:2}
+#arena-wrap{grid-column:2;grid-row:1/span 2;align-self:center;justify-self:center;
+  width:min(100%,calc(100dvh - 48px))}
+#host-ranking-panel{grid-column:3;grid-row:1/span 2;min-height:0;overflow:hidden;
+  display:flex;flex-direction:column;background:var(--panel2);color:var(--ink);
+  border:6px solid var(--black);padding:58px 14px 14px;text-align:center;
+  box-shadow:8px 8px 0 #000,inset 0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+#host-ranking-panel h3{margin:0 0 10px;font-size:24px;line-height:1;flex:none}
+#host-ranking{max-height:none;overflow-y:auto;min-height:0;flex:1 1 auto;margin:0}
+#host-ranking li{padding:3px 6px;margin-bottom:5px}
+@media (max-width:900px){
+  #scr-host.active,#scr-host.active.ranking-off{grid-template-columns:1fr;
+    grid-template-rows:auto auto auto auto;height:auto;max-height:none}
+  #host-room-info,#host-question-box,#host-side,#arena-wrap,#host-ranking-panel{
+    grid-column:1;grid-row:auto}
+  #arena-wrap{width:min(96vw,calc(100dvh - 40px))}
+  #host-ranking-panel{overflow:visible}
+  #host-ranking{max-height:180px}
+}
