@@ -322,7 +322,7 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     Host.sceneImg=loadImg(SCENES[project.backgroundScene]);
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix9';
+    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix10';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }
@@ -905,6 +905,7 @@ $('#ed-scene').addEventListener('change',()=>{ syncEditorMeta(); updateScenePrev
 $('#ed-back').onclick=()=>{ syncEditorMeta(); syncQForm(); renderProjects(); show('scr-projects'); };
 $('#ed-export').onclick=()=>{ syncEditorMeta(); syncQForm(); exportProject(editing); };
 function renderQList(){ const el=$('#ed-qlist');
+  $('#ed-qtitle').textContent='Perguntas ('+editing.questions.length+')';
   el.innerHTML=editing.questions.map((q,i)=>`<button class="q-item ${i===editingQ?'sel':''}" data-q="${i}">
     <span>${i+1}. ${esc(q.text)}</span><small>${q.correct} • ${q.time}s</small></button>`).join('')
     ||'<p class="muted">Nenhuma pergunta ainda.</p>';

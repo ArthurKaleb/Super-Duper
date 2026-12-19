@@ -857,3 +857,7 @@ body[data-theme="neon"] .btn{box-shadow:0 6px 0 var(--black),inset 4px 4px 0 rgb
 #q-image-drop.drag-over{border-color:var(--gold);background:#ffcc0026;
   box-shadow:0 0 18px #ffcc0088}
 .q-image-hint{font-family:var(--display);font-size:11px;line-height:1.7;color:var(--ink)}
+/* lista de perguntas sempre visível no editor */
+#scr-editor .editor-grid .card>*{flex:0 0 auto}
+#ed-qlist{flex:0 0 auto;min-height:52px}
+#ed-scene-preview{height:150px;object-fit:cover}
