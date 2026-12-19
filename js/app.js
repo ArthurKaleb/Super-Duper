@@ -158,8 +158,53 @@ function loadAvatarListsDynamic(){
 const SHAPES = [['square','Quadrado'],['circle','Círculo'],['triangle','Triângulo'],['prism','Prisma'],['capsule','Cápsula']];
 const THEMES = [['original','Original'],['medieval','Medieval'],['floresta','Floresta'],['doces','Mundo dos Doces'],['noite','Noite de Mistérios'],['neon','Full HD 3D']];
 /* Cenários são as imagens que o Luciano colocou na pasta cenas/ do
-   repositório — uma opção para cada imagem. */
-const SCENES = { cena1:'cenas/cena1.png', cena2:'cenas/cena2.png', cena3:'cenas/cena3.png', cena4:'cenas/cena4.png', cena5:'cenas/cena5.png' };
+   repositório — uma opção para cada imagem, do mesmo jeito dinâmico que
+   caras/ e chapeus/: imagem nova na pasta aparece sozinha no editor, sem
+   mexer no código. A lista abaixo é só a reserva (offline/limite da API);
+   os nomes bonitos dos 5 originais ficam preservados. */
+const SCENE_NAMES = { cena1:'Gramado', cena2:'Deserto', cena3:'Pedra Azul', cena4:'Masmorra', cena5:'Pântano' };
+let SCENES = { cena1:'cenas/cena1.png', cena2:'cenas/cena2.png', cena3:'cenas/cena3.png', cena4:'cenas/cena4.png', cena5:'cenas/cena5.png' };
+let SCENE_LIST = Object.entries(SCENES).map(([id,src])=>[id,SCENE_NAMES[id]||id,src]);
+function sceneListFromApi(files){
+  const list=avatarListFromApi(files,'cenas',false)
+    .map(([id,name,src])=>[id,SCENE_NAMES[id]||name,src]);
+  /* Originais primeiro, na ordem; cenários novos depois, por nome. */
+  const rank=id=>{ const m=/^cena(\d+)$/.exec(id); return m?+m[1]:999; };
+  return list.sort((a,b)=>rank(a[0])-rank(b[0])||a[1].localeCompare(b[1],'pt-BR',{numeric:true}));
+}
+function sceneSrc(id){ return SCENES[id]||SCENES.cena1||(SCENE_LIST[0]&&SCENE_LIST[0][2])||null; }
+function rebuildSceneOptions(selected){
+  const sel=$('#ed-scene'); if(!sel) return;
+  const cur=selected||sel.value||'cena1';
+  sel.innerHTML=SCENE_LIST.map(([id,name])=>`<option value="${esc(id)}">${esc(name)}</option>`).join('');
+  /* Cenário salvo que não está (ainda) na lista não é apagado do projeto:
+     fica como opção até a listagem confirmar o que existe na pasta. */
+  if(cur&&!SCENES[cur]) sel.innerHTML+=`<option value="${esc(cur)}">${esc(cur)}</option>`;
+  sel.value=cur&&[...sel.options].some(o=>o.value===cur)?cur:(SCENE_LIST[0]&&SCENE_LIST[0][0])||'cena1';
+}
+function applySceneList(list){
+  if(!Array.isArray(list)||!list.length) return;
+  SCENE_LIST=list.filter(([id,,src])=>id&&src);
+  if(!SCENE_LIST.length) return;
+  SCENES=Object.fromEntries(SCENE_LIST.map(([id,,src])=>[id,src]));
+  let selected; try{ selected=editing?editing.backgroundScene:undefined; }catch(e){} /* editing ainda não declarado na abertura */
+  rebuildSceneOptions(selected);
+  try{ updateScenePreview(); }catch(e){}
+  /* Host já em sala com esse cenário: troca a imagem sem recriar a sala. */
+  try{ if(typeof Host!=='undefined'&&Host.project) Host.sceneImg=loadImg(sceneSrc(Host.project.backgroundScene)); }catch(e){}
+}
+function loadSceneListDynamic(){
+  try{ const cached=JSON.parse(localStorage.getItem('sd-scene-list')||'null');
+    if(Array.isArray(cached)&&cached.length) applySceneList(cached);
+  }catch(e){}
+  fetch('https://api.github.com/repos/ArthurKaleb/Super-Duper/contents/cenas',
+    {headers:{Accept:'application/vnd.github+json'}})
+    .then(r=>{ if(!r.ok) throw new Error('GitHub '+r.status); return r.json(); })
+    .then(files=>{ const list=sceneListFromApi(files); if(!list.length) return;
+      applySceneList(list);
+      try{ localStorage.setItem('sd-scene-list',JSON.stringify(list)); }catch(e){}
+    }).catch(()=>{ /* offline/limite: fica o cache ou a lista embutida */ });
+}
 const socket = io(); // transporte híbrido (js/net.js): direto WebRTC com fallback relay p/ rede móvel
 /* rota/qualidade da conexão: direto ou rota alternativa (relay), com latência */
 addEventListener('sd-net-status',(e)=>{
@@ -216,6 +261,7 @@ function loadImg(src){ if(!src) return null; if(!imgCache[src]){ const i=new Ima
 FACES.forEach(([, ,src])=>loadImg(src));
 HATS.forEach(([, ,src])=>loadImg(src));
 loadAvatarListsDynamic();
+loadSceneListDynamic();
 /* Cenas carregam sob demanda (só o host usa): celular não baixa 800 KB à toa. */
 
 /* ---------- som: sintetizado realista + música tema ---------- */
@@ -283,7 +329,9 @@ function normalizeQuestion(q,i=0){ q=q&&typeof q==='object'?q:{}; return {
 function normalizeProject(p){ p=p&&typeof p==='object'?p:{}; return {
   id:String(p.id||'proj-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
   name:String(p.name||'Novo projeto'), description:String(p.description||''), category:String(p.category||'Geral'),
-  backgroundScene:SCENES[p.backgroundScene]!==undefined?p.backgroundScene:'cena1',
+  /* Id seguro é preservado mesmo se a lista dinâmica ainda não chegou —
+     senão um cenário novo seria apagado do projeto ao abrir o jogo. */
+  backgroundScene:/^[a-z0-9][a-z0-9-]*$/.test(String(p.backgroundScene||''))?String(p.backgroundScene):'cena1',
   questions:Array.isArray(p.questions)?p.questions.map(normalizeQuestion):[] }; }
 function loadProjects(){ try{ const raw=JSON.parse(localStorage.getItem(STORE_KEY)||'null');
     if(Array.isArray(raw)&&raw.length) return raw.map(normalizeProject); }catch(e){}
@@ -461,10 +509,10 @@ $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disa
     powerups:$('#opt-powerups').checked, minPlayers:clamp(parseInt($('#opt-minplayers').value)||1,1,40) };
   socket.emit('host:create',{},(res)=>{ btn.disabled=false; btn.textContent='CRIAR SALA'; if(!res||!res.ok) return toast((res&&res.error)||'Não consegui criar a sala. Tente de novo.');
     role='host'; Host.code=res.code; Host.phase='espera'; Host.qIndex=-1; Host.players.clear(); Host.powerups=[]; Host.particles=[];
-    Host.sceneImg=loadImg(SCENES[project.backgroundScene]);
+    Host.sceneImg=loadImg(sceneSrc(project.backgroundScene));
     $('#host-code').textContent=res.code;
     const base=(res.urls&&res.urls[0])||location.href.split(/[?#]/)[0];
-    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix13';
+    const joinUrl=base+'?sala='+res.code+'&v=20261219-uifix14';
     $('#host-url').textContent=joinUrl;
     try{ const qr=qrcode(0,'M'); qr.addData(joinUrl); qr.make();
       $('#host-qr').src=qr.createDataURL(6,8); }catch(e){ $('#host-qr').removeAttribute('src'); }
@@ -1039,9 +1087,9 @@ $('#proj-import-file').onchange=(e)=>{ const f=e.target.files[0]; if(!f)return;
 let editing=null, editingQ=-1;
 function openEditor(id){ editing=projects.find(p=>p.id===id); if(!editing)return; editingQ=editing.questions.length?0:-1;
   $('#ed-name').value=editing.name; $('#ed-desc').value=editing.description;
-  $('#ed-category').value=editing.category; $('#ed-scene').value=editing.backgroundScene;
+  $('#ed-category').value=editing.category; rebuildSceneOptions(editing.backgroundScene);
   updateScenePreview(); renderQList(); renderQForm(); show('scr-editor'); }
-function updateScenePreview(){ const src=SCENES[$('#ed-scene').value];
+function updateScenePreview(){ const src=sceneSrc($('#ed-scene').value);
   const img=$('#ed-scene-preview'); if(src){ img.src=src; img.hidden=false; } else img.hidden=true; }
 function syncEditorMeta(){ if(!editing)return;
   editing.name=$('#ed-name').value||'Novo projeto'; editing.description=$('#ed-desc').value;
