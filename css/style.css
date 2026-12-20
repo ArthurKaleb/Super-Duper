@@ -1100,3 +1100,53 @@ body[data-theme="neon"] .btn{box-shadow:0 6px 0 var(--black),inset 4px 4px 0 rgb
   #scr-menu .rooms-box p{font-size:13.5px}
 }
 @media (prefers-reduced-motion:reduce){#menu-bg-video{display:none}}
+
+/* ===== HOST uifix20: pergunta dinâmica que sempre cabe =====
+   A coluna da esquerda é a área da pergunta: tudo nela ocupa a largura
+   toda (só o padding lateral da caixa separa da borda), a imagem tem a
+   mesma largura dos botões de alternativa, centrada, e quem encolhe
+   quando a pergunta/alternativas são grandes é o texto — via
+   --hq-scale, calculado em fitHostQuestion() no app.js medindo a
+   caixa de verdade. Nada de alternativa cortada nem rolagem escondida. */
+#host-question-box{--hq-scale:1;container-type:inline-size;
+  display:flex;flex-direction:column;justify-content:center;gap:calc(9px*var(--hq-scale));
+  padding:12px;overflow:hidden;min-height:0}
+#host-question-box>*{width:100%;flex:none;min-width:0}
+#host-qmeta{flex-wrap:wrap;align-items:center;gap:8px;
+  font-size:max(8px,calc(clamp(8px,3.3cqw,13px)*var(--hq-scale)));line-height:1.5}
+#host-qnum{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+#host-timer{flex:none;display:flex;align-items:center;justify-content:center;
+  white-space:nowrap;text-align:center;line-height:1.3;
+  font-size:max(14px,calc(clamp(14px,5.2cqw,22px)*var(--hq-scale)));
+  padding:calc(6px*var(--hq-scale)) calc(10px*var(--hq-scale))}
+/* espera do professor: faixa inteira embaixo do "PERGUNTA x/y", uma
+   linha só, sem estourar a caixinha do timer nem ficar vermelha */
+#host-timer.waiting{flex:1 1 100%;order:3;animation:none;color:var(--gold);
+  font-size:max(10.5px,calc(clamp(10px,3.6cqw,13px)*var(--hq-scale)))}
+#host-question{margin:0;line-height:1.12;
+  font-size:calc(clamp(21px,8.2cqw,36px)*var(--hq-scale));
+  padding:calc(12px*var(--hq-scale)) calc(14px*var(--hq-scale))}
+/* imagem na largura toda, igual aos botões, centrada na horizontal;
+   a altura quem manda é o fit (object-fit:contain nunca corta a foto) */
+#host-qimage{display:block;width:100%;max-width:none;height:auto;
+  object-fit:contain;object-position:center;background:#000;margin:0}
+#host-qimage[hidden],#host-explanation[hidden]{display:none!important}
+#host-alts{margin:0;width:100%;gap:calc(8px*var(--hq-scale))}
+.alt{width:100%;line-height:1.08;
+  font-size:calc(clamp(16px,6.1cqw,26px)*var(--hq-scale));
+  padding:calc(9px*var(--hq-scale)) calc(12px*var(--hq-scale))}
+.alt.correct{transform:scale(1.02)}
+#host-explanation{margin:0;width:100%;line-height:1.12;
+  font-size:calc(clamp(15px,5.7cqw,24px)*var(--hq-scale));
+  padding:calc(10px*var(--hq-scale)) calc(12px*var(--hq-scale))}
+/* controles compactos embaixo: sobra altura para a pergunta caber */
+#host-side{padding:10px 12px}
+#host-controls{gap:6px}
+#host-controls .btn{min-height:42px;padding:8px 12px}
+#host-count{margin:4px 0 0;font-size:16px}
+@media (max-width:900px){
+  /* host estreito empilhado: a caixa cresce com o conteúdo e a página
+     rola até a arena; texto no tamanho cheio, imagem na largura toda */
+  #host-question-box{overflow:visible}
+  #host-qimage{max-height:280px}
+}

@@ -232,6 +232,7 @@ function toast(msg){
 }
 function show(id){ $$('.screen').forEach(s=>s.classList.toggle('active', s.id===id));
   document.body.dataset.screen=id; window.scrollTo(0,0); updateWakeLock();
+  if(id==='scr-host') requestAnimationFrame(()=>fitHostQuestion());
   if(id!=='scr-controller'){ hideCtrlVai(); const sp=$('#skin-panel'); if(sp) sp.hidden=true;
     const lc=$('#leave-confirm'); if(lc) lc.hidden=true; }
   if(id!=='scr-host') hideCountdown();
@@ -539,8 +540,83 @@ function setHostQuestion(meta,text,q){
   const img=$('#host-qimage');
   if(q&&q.image){ img.src=q.image; img.hidden=false; } else img.hidden=true;
   $('#host-explanation').hidden=true;
+  const timer=$('#host-timer');
+  timer.classList.remove('waiting','urgent'); timer.textContent=''; Host.lastTimerText='';
   $('#host-alts').innerHTML=q?['A','B','C','D'].map(L=>`<div class="alt ${L}" data-alt="${L}">${L}) ${esc(q[L.toLowerCase()])}</div>`).join(''):'';
+  fitHostQuestion();
 }
+/* Pergunta dinâmica do host: pergunta, imagem e as 4 alternativas (e a
+   explicação, quando aparece) SEMPRE inteiras dentro da coluna da
+   esquerda, sem rolagem e sem alternativa cortada. Tudo ocupa a largura
+   toda da coluna; quanto maior a pergunta/alternativas, menor fica o
+   texto (--hq-scale no CSS). A imagem entra na largura toda, igual aos
+   botões, centrada e sem corte (contain); só depois de o texto encolher
+   até um piso legível é que a altura da imagem cede. Pergunta curta
+   ganha texto um pouco maior, para preencher a coluna. */
+function fitHostQuestion(){
+  const box=$('#host-question-box'); if(!box) return;
+  const img=$('#host-qimage');
+  /* Host estreito empilhado (celular/tablet em pé): a caixa cresce com o
+     conteúdo e a página rola; texto cheio e imagem na largura toda. */
+  if(window.matchMedia('(max-width:900px)').matches){
+    box.style.setProperty('--hq-scale','1');
+    img.style.height=''; img.style.maxHeight='';
+    return;
+  }
+  if(box.clientHeight<60||box.clientWidth<60) return; // espera/oculta: refaz ao mostrar
+  const parts=[$('#host-qmeta'),$('#host-question'),$('#host-alts'),$('#host-explanation')]
+    .filter(el=>el&&!el.hidden&&el.offsetHeight>=0);
+  const hasImg=!img.hidden&&!!img.getAttribute('src');
+  const cs=getComputedStyle(box);
+  const padY=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
+  const gapBase=9; // gap da caixa = 9px * escala (CSS)
+  /* altura natural da imagem ocupando a largura toda da coluna */
+  let imgTarget=0;
+  if(hasImg&&img.naturalWidth>0){
+    const innerW=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+    imgTarget=Math.min(innerW*img.naturalHeight/img.naturalWidth,250,box.clientHeight*.42);
+  }
+  const visibleCount=parts.length+(hasImg?1:0);
+  let chosen=null;
+  /* 1ª passada: encolhe o texto (de 1.18 até 0.58) mantendo a imagem
+     inteira na largura toda; 2ª passada, só se ainda não couber, a
+     altura da imagem cede junto com o texto até caber de qualquer jeito. */
+  for(let pass=0;pass<2&&!chosen;pass++){
+    const floor=pass===0?.58:.38;
+    for(let scale=pass===0?1.18:.56;scale>=floor-.001;scale-=.02){
+      box.style.setProperty('--hq-scale',scale.toFixed(3));
+      const textH=parts.reduce((sum,el)=>sum+el.offsetHeight,0);
+      const gaps=Math.max(0,visibleCount-1)*gapBase*scale;
+      const avail=box.clientHeight-padY-gaps-textH; // sobra para a imagem
+      if(pass===0){
+        if(avail>=imgTarget-1){ chosen={scale,imgH:imgTarget}; break; }
+      }else if(avail>=Math.min(imgTarget,72)){
+        chosen={scale,imgH:Math.min(imgTarget,avail)}; break;
+      }
+    }
+  }
+  if(!chosen){ // texto gigante: menor escala e imagem com o que sobrar
+    box.style.setProperty('--hq-scale','0.38');
+    const textH=parts.reduce((sum,el)=>sum+el.offsetHeight,0);
+    const gaps=Math.max(0,visibleCount-1)*gapBase*.38;
+    chosen={scale:.38,imgH:Math.max(0,Math.min(imgTarget,box.clientHeight-padY-gaps-textH))};
+  }
+  box.style.setProperty('--hq-scale',chosen.scale.toFixed(3));
+  if(hasImg){
+    /* altura explícita: a moldura fica na largura toda e a foto centrada
+       dentro dela, sem corte, mesmo quando a altura cedeu */
+    img.style.maxHeight='none';
+    img.style.height=(imgTarget>0?Math.round(chosen.imgH):'')+(imgTarget>0?'px':'');
+  }else{ img.style.height=''; img.style.maxHeight=''; }
+}
+/* imagem chegou depois (download/decodificação): refaz a conta com a
+   proporção real; imagem quebrada some em vez de ocupar a coluna */
+$('#host-qimage').addEventListener('load',()=>fitHostQuestion());
+$('#host-qimage').addEventListener('error',e=>{ e.target.hidden=true; fitHostQuestion(); });
+let fitResizeTimer=0;
+window.addEventListener('resize',()=>{ clearTimeout(fitResizeTimer);
+  fitResizeTimer=setTimeout(()=>fitHostQuestion(),80); });
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>fitHostQuestion());
 socket.on('player:joined',({id,name,avatar})=>{ if(role!=='host') return;
   const spots=[[180,180],[540,180],[180,540],[540,540],[360,160],[160,360],[560,360],[360,560]];
   const s=spots[Host.players.size%spots.length];
@@ -649,7 +725,8 @@ function endQuestion(){
   $$('#host-alts .alt').forEach(el=>{ const L=el.dataset.alt;
     el.classList.toggle('correct',L===q.correct); el.classList.toggle('dim',L!==q.correct); });
   const ex=$('#host-explanation'); ex.textContent='💡 '+q.explanation; ex.hidden=false;
-  $('#host-timer').textContent='';
+  const timerEl=$('#host-timer');
+  timerEl.classList.remove('urgent','waiting'); timerEl.textContent='';
   const anyOk=Object.values(Host.results).some(r=>r.ok);
   if(anyOk) Sound.correct(); else Sound.wrong();
   Host.shake=Math.max(Host.shake,7);
@@ -663,12 +740,16 @@ function endQuestion(){
     Host.resultEndsAt=0;
     nextBtn.textContent=last?'VER RESULTADO ▶':'PRÓXIMA PERGUNTA ▶';
     nextBtn.classList.add('gold','manual-waiting');
-    $('#host-timer').textContent='⏸ Aguardando o professor…';
+    timerEl.textContent='⏸ Aguardando o professor…';
+    timerEl.classList.add('waiting');
   } else {
     clearManualWait();
     nextBtn.textContent=last?'Ver pódio 🏆':'Próxima ▶';
     Host.resultEndsAt=performance.now()+6500;
   }
+  /* explicação + faixa de espera + botão de próxima mudam a altura
+     disponível: refaz a conta para continuar cabendo tudo */
+  fitHostQuestion();
 }
 /* ---------- TODOS OS HERÓIS: tela final com a turma inteira ----------
    O sentido do jogo é a turma inteira aparecer na tela principal e se
