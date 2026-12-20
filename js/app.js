@@ -341,9 +341,26 @@ function loadProjects(){ try{ const raw=JSON.parse(localStorage.getItem(STORE_KE
     if(Array.isArray(raw)&&raw.length) return raw.map(normalizeProject); }catch(e){}
   return [demoProject()]; }
 let saveTimer=0;
+let lastStoredProjects=null;
+try{ lastStoredProjects=localStorage.getItem(STORE_KEY); }catch(e){}
+function flushProjects(){ clearTimeout(saveTimer); saveTimer=0;
+  try{ const cur=localStorage.getItem(STORE_KEY);
+    /* Outra aba gravou depois que esta carregou: a copia em memoria daqui
+       esta velha e NAO pode sobrescrever a gravacao nova (era assim que
+       desativar "Passar manualmente" numa aba voltava a ligar sozinho). */
+    if(cur&&cur!==lastStoredProjects&&cur!==JSON.stringify(projects)){
+      const fresh=JSON.parse(cur);
+      if(Array.isArray(fresh)&&fresh.length){ projects=fresh.map(normalizeProject); lastStoredProjects=cur; return; }
+    }
+    const out=JSON.stringify(projects);
+    localStorage.setItem(STORE_KEY,out); lastStoredProjects=out; }
+  catch(e){ toast('⚠️ Sem espaço para salvar (imagens grandes?). Exporte o JSON!'); } }
 function saveProjects(){ clearTimeout(saveTimer);
-  saveTimer=setTimeout(()=>{ try{ localStorage.setItem(STORE_KEY,JSON.stringify(projects)); }
-    catch(e){ toast('⚠️ Sem espaço para salvar (imagens grandes?). Exporte o JSON!'); } },250); }
+  saveTimer=setTimeout(flushProjects,250); }
+/* Alternar uma opcao e fechar/recarregar a aba em seguida nao pode perder
+   a mudanca: grava na hora ao esconder/fechar a pagina. */
+window.addEventListener('pagehide',()=>{ if(saveTimer) flushProjects(); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&saveTimer) flushProjects(); });
 let projects = loadProjects(); saveProjects();
 
 /* ---------- avatar ---------- */
@@ -503,11 +520,27 @@ function showCountdown(text,hideAfterMs=0){
     countdownTimer=setTimeout(hideCountdown,hideAfterMs);
   }
 }
-function refreshHostProjects(){ $('#host-project').innerHTML=projects.map(p=>
-  `<option value="${esc(p.id)}">${esc(p.name)} (${p.questions.length} perguntas)</option>`).join(''); }
+function refreshHostProjects(){ const sel=$('#host-project'); const keep=sel.value;
+  sel.innerHTML=projects.map(p=>
+  `<option value="${esc(p.id)}">${esc(p.name)} (${p.questions.length} perguntas)${p.manualAdvance?' • passar manualmente':''}</option>`).join('');
+  if(keep&&projects.some(p=>p.id===keep)) sel.value=keep;
+  syncManualOpt(); }
+/* O estado de "Passar manualmente" aparece e pode ser alternado na tela de
+   criar a sala, valendo para o projeto selecionado na hora. Antes ele so
+   existia dentro do editor: quem tinha copias do projeto (importado duas
+   vezes), editava numa aba/origem e jogava em outra, desativava num lugar
+   e a sala continuava manual sem nenhum sinal na tela. */
+function syncManualOpt(){ const p=projects.find(x=>x.id===$('#host-project').value);
+  const box=$('#opt-manual'); if(box) box.checked=!!(p&&p.manualAdvance); }
+$('#host-project').addEventListener('change',syncManualOpt);
+$('#opt-manual').addEventListener('change',()=>{ const p=projects.find(x=>x.id===$('#host-project').value);
+  if(!p) return; p.manualAdvance=$('#opt-manual').checked; flushProjects(); refreshHostProjects();
+  toast(p.manualAdvance?'⏸ Passar manualmente LIGADO neste projeto':'▶ Passar manualmente desligado: avança sozinho'); });
 $('#host-create-btn').onclick=()=>{ const btn=$('#host-create-btn'); if(btn.disabled) return; btn.disabled=true; btn.textContent='CRIANDO…';
   const project=projects.find(p=>p.id===$('#host-project').value);
   if(!project||!project.questions.length) return toast('Esse projeto não tem perguntas. Adicione no editor!');
+  /* O checkbox da tela de criar sala e a fonte da verdade desta partida. */
+  project.manualAdvance=$('#opt-manual').checked; flushProjects();
   Host.project=project; Host.mode=$('#host-mode').value;
   Host.opts={ collisions:$('#opt-collisions').checked, ranking:$('#opt-ranking').checked, dash:$('#opt-dash').checked,
     powerups:$('#opt-powerups').checked, minPlayers:clamp(parseInt($('#opt-minplayers').value)||1,1,40) };
@@ -746,6 +779,7 @@ function endQuestion(){
     clearManualWait();
     nextBtn.textContent=last?'Ver pódio 🏆':'Próxima ▶';
     Host.resultEndsAt=performance.now()+6500;
+    timerEl.textContent='▶ Próxima em 7s…';
   }
   /* explicação + faixa de espera + botão de próxima mudam a altura
      disponível: refaz a conta para continuar cabendo tudo */
@@ -936,8 +970,11 @@ function stepHost(dt){
   } else if(countdownHideAt&&now>=countdownHideAt){
     hideCountdown(); // prazo do VAI! vencido (cobre aba oculta/timer estrangulado)
   }
-  if(Host.phase==='resultado'&&!manualAdvanceOn()&&Host.resultEndsAt&&now>=Host.resultEndsAt){
-    Host.resultEndsAt=0; nextQuestion();
+  if(Host.phase==='resultado'&&!manualAdvanceOn()&&Host.resultEndsAt){
+    const left=Math.ceil((Host.resultEndsAt-now)/1000);
+    const label=left>0?'▶ Próxima em '+left+'s…':'';
+    if(label!==Host.lastTimerText){ Host.lastTimerText=label; hostTimerEl.textContent=label; }
+    if(now>=Host.resultEndsAt){ Host.resultEndsAt=0; nextQuestion(); }
   }
   if(Host.phase==='pergunta'){
     const remain=(Host.endsAt-now)/1000;
@@ -1267,7 +1304,7 @@ socket.on('evt',(evt)=>{ if(role!=='player'||!evt) return;
 function renderProjects(){ const el=$('#projects-list');
   el.innerHTML=projects.map(p=>`<div class="project-card">
     <h3>${esc(p.name)}</h3><p class="muted">${esc(p.description||'')}</p>
-    <p><strong>${p.questions.length}</strong> perguntas • ${esc(p.category)}</p>
+    <p><strong>${p.questions.length}</strong> perguntas • ${esc(p.category)}${p.manualAdvance?' • ⏸ passar manualmente':''}</p>
     <button class="btn gold" data-edit="${esc(p.id)}">Editar</button>
     <button class="btn" data-dup="${esc(p.id)}">Duplicar projeto</button>
     <button class="btn" data-export="${esc(p.id)}">Exportar JSON</button>
@@ -1312,7 +1349,8 @@ function syncEditorMeta(){ if(!editing)return;
   saveProjects(); }
 ['ed-name','ed-desc','ed-category'].forEach(id=>$('#'+id).addEventListener('input',syncEditorMeta));
 $('#ed-scene').addEventListener('change',()=>{ syncEditorMeta(); updateScenePreview(); });
-$('#ed-manual').addEventListener('change',()=>{ syncEditorMeta(); renderQList(); Sound.click(); });
+$('#ed-manual').addEventListener('change',()=>{ syncEditorMeta(); flushProjects(); renderQList(); Sound.click();
+  toast(editing.manualAdvance?'⏸ Passar manualmente LIGADO neste projeto':'▶ Passar manualmente desligado: avança sozinho'); });
 $('#ed-back').onclick=()=>{ syncEditorMeta(); syncQForm(); renderProjects(); show('scr-projects'); };
 $('#ed-export').onclick=()=>{ syncEditorMeta(); syncQForm(); exportProject(editing); };
 function renderQList(){ const el=$('#ed-qlist');
@@ -1430,3 +1468,47 @@ $('#ed-json-apply').onclick=()=>{ try{ const data=JSON.parse($('#ed-json').value
     editingQ=editing.questions.length?0:-1; saveProjects(); openEditor(editing.id); toast('JSON aplicado! ✅');
   }catch(e){ toast('JSON inválido — confira as vírgulas e aspas.'); } };
 document.addEventListener('click',e=>{ if(e.target.closest('.btn')) Sound.ensure(); });
+/* Outra aba do jogo alterou os projetos (ex.: desativou "Passar
+   manualmente" no editor com a sala aberta em outra aba): esta aba nao
+   pode continuar com a copia velha em memoria nem sobrescreve-la ao
+   salvar. Recarrega do armazenamento e, se for o host, aplica na hora —
+   inclusive destravando uma espera manual ja em andamento. */
+window.addEventListener('storage',e=>{
+  if(e.key!==STORE_KEY||!e.newValue) return;
+  let fresh; try{ fresh=JSON.parse(e.newValue); }catch(err){ return; }
+  if(!Array.isArray(fresh)||!fresh.length) return;
+  const hostId=Host.project&&Host.project.id;
+  lastStoredProjects=e.newValue;
+  projects=fresh.map(normalizeProject);
+  if(editing){ const ed=projects.find(p=>p.id===editing.id);
+    if(ed&&!$('#scr-editor').classList.contains('active')) editing=ed; }
+  if($('#scr-projects').classList.contains('active')) renderProjects();
+  if($('#scr-host-create').classList.contains('active')) refreshHostProjects();
+  if(role==='host'&&hostId){
+    const updated=projects.find(p=>p.id===hostId);
+    if(updated&&updated.manualAdvance!==Host.project.manualAdvance){
+      Host.project.manualAdvance=updated.manualAdvance;
+      if(Host.phase==='resultado'){
+        const last=Host.qIndex+1>=Host.project.questions.length;
+        const nextBtn=$('#host-next');
+        if(updated.manualAdvance){
+          Host.resultEndsAt=0;
+          nextBtn.textContent=last?'VER RESULTADO ▶':'PRÓXIMA PERGUNTA ▶';
+          nextBtn.classList.add('gold','manual-waiting');
+          $('#host-timer').textContent='⏸ Aguardando o professor…';
+          $('#host-timer').classList.add('waiting');
+        }else{
+          clearManualWait();
+          nextBtn.textContent=last?'Ver pódio 🏆':'Próxima ▶';
+          $('#host-timer').classList.remove('waiting');
+          Host.resultEndsAt=performance.now()+2500;
+          Host.lastTimerText='';
+        }
+        fitHostQuestion();
+        socket.emit('host:event',{type:'result',correct:Host.question.correct,
+          explanation:Host.question.explanation,results:Host.results||{},manual:updated.manualAdvance});
+      }
+      toast(updated.manualAdvance?'⏸ Passar manualmente LIGADO':'▶ Passar manualmente desligado: avança sozinho');
+    }
+  }
+});
